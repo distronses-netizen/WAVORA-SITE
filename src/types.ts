@@ -6,13 +6,19 @@
 export interface PricingPlan {
   id: string;
   name: string;
-  price: string;
-  period: string;
+  price?: string;
+  basePrice: number;
+  offerPrice?: number | null;
+  offerLabel?: string;
+  period: string; // e.g. "year" or "one-time release"
+  planType: "annual" | "single";
   description: string;
   popular: boolean;
   features: string[];
   ctaText: string;
-  accent: string;
+  accent?: string;
+  isCustom?: boolean;
+  isActive?: boolean;
 }
 
 export interface FeatureComparison {

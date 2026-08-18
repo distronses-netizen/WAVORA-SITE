@@ -7,143 +7,38 @@ import { useState, useEffect } from "react";
 import { Check, X, Shield, Sparkles, HelpCircle, Trophy, Globe, Zap, Percent } from "lucide-react";
 import { motion } from "motion/react";
 import { PricingPlan, FeatureComparison } from "../types";
-import { getPlanPriceDetails } from "../lib/pricing";
+import { getStoredPlans, getPlanPriceDetails } from "../lib/pricing";
 
 export default function DistributionPricing() {
-  const [pricingMode, setPricingMode] = useState<"annual" | "monthly" | "single">("annual");
-  const [offersVersion, setOffersVersion] = useState(0);
+  const [pricingMode, setPricingMode] = useState<"annual" | "single">("annual");
+  const [plansList, setPlansList] = useState<PricingPlan[]>(() => getStoredPlans());
+  const [plansVersion, setPlansVersion] = useState(0);
 
   const isAnnual = pricingMode === "annual";
 
   useEffect(() => {
     const handleUpdated = () => {
-      setOffersVersion(v => v + 1);
+      setPlansList(getStoredPlans());
+      setPlansVersion(v => v + 1);
     };
+    window.addEventListener("wavora_plans_updated", handleUpdated);
     window.addEventListener("wavora_offers_updated", handleUpdated);
     window.addEventListener("storage", handleUpdated);
     return () => {
+      window.removeEventListener("wavora_plans_updated", handleUpdated);
       window.removeEventListener("wavora_offers_updated", handleUpdated);
       window.removeEventListener("storage", handleUpdated);
     };
   }, []);
 
-  const plans: PricingPlan[] = [
-    {
-      id: "basic",
-      name: "Basic Plan",
-      price: isAnnual ? "₹399" : "₹39",
-      period: isAnnual ? "year" : "month",
-      description: "Perfect for bedroom producers and beginners starting their musical journey.",
-      popular: false,
-      features: [
-        "Distribute to 150 platforms",
-        "80% royalty split to absolute artist",
-        "7 days release turnaround time",
-        "Support via WhatsApp, call & email",
-        "Full access to our dashboard",
-        "Official Artist Channel (OAC) setup"
-      ],
-      ctaText: "Apply for Distribution",
-      accent: "border-white/10 hover:border-white/20 bg-neutral-900/40"
-    },
-    {
-      id: "pro",
-      name: "Pro Artist Plan",
-      price: isAnnual ? "₹1199" : "₹119",
-      period: isAnnual ? "year" : "month",
-      description: "Built for growing artists ready to scale and understand their audience.",
-      popular: true,
-      features: [
-        "Distribute to 150 platforms",
-        "90% royalty split to absolute artist",
-        "3-5 days expedited release",
-        "Priority WhatsApp, email & call support",
-        "Official Artist Channel (OAC) setup",
-        "Spotify and Apple Artists verification",
-        "C and P copyright line ownership"
-      ],
-      ctaText: "Apply for Distribution",
-      accent: "border-purple-500/40 hover:border-purple-500/60 bg-purple-950/20"
-    },
-    {
-      id: "elite",
-      name: "Elite Label Plan",
-      price: isAnnual ? "₹1999" : "₹199",
-      period: isAnnual ? "year" : "month",
-      description: "The ultimate toolkit for serious professional artists and indie labels.",
-      popular: false,
-      features: [
-        "Distribute to 150+ platforms",
-        "100% royalty split to absolute artist",
-        "2-3 days fastest express release",
-        "Fastest WhatsApp, call & email support",
-        "Get showcased directly at Wavora events",
-        "Spotify and Apple Artists verification",
-        "Official Artist Channel (OAC) setup",
-        "Next-gen AI music distribution",
-        "Custom record label name",
-        "C and P copyright line ownership"
-      ],
-      ctaText: "Apply for Distribution",
-      accent: "border-cyan-500/30 hover:border-cyan-500/50 bg-cyan-950/15"
-    }
-  ];
-
-  const singleTrackPlans: PricingPlan[] = [
-    {
-      id: "basic",
-      name: "Basic Single",
-      price: "₹19",
-      period: "one-time release",
-      description: "Launch a single track directly to top platforms. Standard validation & 80% split.",
-      popular: false,
-      features: [
-        "Distribute single to 150+ streaming stores",
-        "80% absolute artist royalties",
-        "Standard 7-day launch turnaround",
-        "Verify raw WAV master quality",
-        "General placeholder label support"
-      ],
-      ctaText: "Launch Single Track",
-      accent: "border-white/10 hover:border-white/20 bg-neutral-900/40"
-    },
-    {
-      id: "pro",
-      name: "Pro Single",
-      price: "₹39",
-      period: "one-time release",
-      description: "Expedited single track launch with synced lyrics metadata and 90% artist split.",
-      popular: true,
-      features: [
-        "Expedited 3-5 days direct launch",
-        "90% absolute artist royalties",
-        "Distribute single to 50 key platforms",
-        "Synchronized lyrics text syncing support",
-        "Priority WhatsApp, call & email support"
-      ],
-      ctaText: "Launch Single Track",
-      accent: "border-purple-500/40 hover:border-purple-500/60 bg-purple-950/20"
-    },
-    {
-      id: "elite",
-      name: "Elite Single",
-      price: "₹79",
-      period: "one-time release",
-      description: "Direct elite launch featuring custom record label branding and Atmos validation.",
-      popular: false,
-      features: [
-        "Express 2-3 days fastest release",
-        "100% absolute revenues to artist",
-        "Distribute single to 150+ global stores",
-        "YouTube Content ID protection",
-        "Professional Dolby Spatial Atmos checks"
-      ],
-      ctaText: "Launch Single Track",
-      accent: "border-cyan-500/30 hover:border-cyan-500/50 bg-cyan-950/15"
-    }
-  ];
-
-  const activePlans = pricingMode === "single" ? singleTrackPlans : plans;
+  const activePlans = plansList
+    .filter(plan => plan.isActive !== false)
+    .filter(plan => {
+      if (pricingMode === "single") {
+        return plan.planType === "single" || plan.id.startsWith("single-");
+      }
+      return plan.planType === "annual" || !plan.id.startsWith("single-");
+    });
 
   const comparisons: FeatureComparison[] = [
     { category: "Distribution", featureName: "Supported Platforms", basic: "150 platforms", pro: "150 platforms", elite: "150+ platforms" },
@@ -179,173 +74,146 @@ export default function DistributionPricing() {
             Publish your audio tracks across Spotify, Apple Music, TikTok, Deezer, and YouTube Music. Zero hidden upload fees. Choose the tier that matches your career momentum.
           </p>
 
-          {/* Billing Mode Switcher with robust responsive layout */}
+          {/* Billing Mode Switcher with robust responsive layout (Annual vs Single Release) */}
           <div className="pt-6 flex justify-center w-full" id="pricing-switcher">
-            <div className="grid grid-cols-3 p-1.5 bg-neutral-900/90 border border-white/10 rounded-2xl gap-2 w-full max-w-2xl mx-auto">
+            <div className="grid grid-cols-2 p-1.5 bg-neutral-900/90 border border-white/10 rounded-2xl gap-2 w-full max-w-xl mx-auto">
               <button
                 onClick={() => setPricingMode("annual")}
-                className={`py-3 px-1 sm:px-4 rounded-xl text-[10px] sm:text-xs font-bold uppercase tracking-wider flex flex-col md:flex-row items-center justify-center gap-1.5 transition-all cursor-pointer select-none text-center relative ${
+                className={`py-3 px-3 sm:px-6 rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer select-none text-center relative ${
                   pricingMode === "annual"
                     ? "bg-white text-black shadow-lg font-black"
                     : "text-gray-400 hover:text-white hover:bg-white/5"
                 }`}
               >
-                <span className="flex items-center gap-1 sm:gap-1.5 justify-center">
-                  <span className={`h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full transition-all shrink-0 ${pricingMode === "annual" ? "bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.9)]" : "bg-emerald-500/40"}`} />
-                  <span className="hidden sm:inline">Subscription (Annual)</span>
-                  <span className="sm:hidden">Annual</span>
-                </span>
-                <span className={`text-[8px] px-1 py-0.5 rounded leading-none font-bold uppercase shrink-0 transition-all ${
+                <span className={`h-2 w-2 rounded-full transition-all shrink-0 ${pricingMode === "annual" ? "bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.9)]" : "bg-emerald-500/40"}`} />
+                <span>Annual Subscription</span>
+                <span className={`text-[9px] px-1.5 py-0.5 rounded leading-none font-bold uppercase shrink-0 transition-all ${
                   pricingMode === "annual"
                     ? "bg-emerald-500/15 text-emerald-600 border border-emerald-500/20"
                     : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/10"
                 }`}>
-                  Save 20%
-                </span>
-              </button>
-
-              <button
-                onClick={() => setPricingMode("monthly")}
-                className={`py-3 px-1 sm:px-4 rounded-xl text-[10px] sm:text-xs font-bold uppercase tracking-wider flex flex-col md:flex-row items-center justify-center gap-1.5 transition-all cursor-pointer select-none text-center ${
-                  pricingMode === "monthly"
-                    ? "bg-white text-black shadow-lg font-black"
-                    : "text-gray-400 hover:text-white hover:bg-white/5"
-                }`}
-              >
-                <span className="flex items-center gap-1 sm:gap-1.5 justify-center">
-                  <span className={`h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full transition-all shrink-0 ${pricingMode === "monthly" ? "bg-purple-500 animate-pulse shadow-[0_0_8px_rgba(139,92,246,0.9)]" : "bg-purple-500/40"}`} />
-                  <span className="hidden sm:inline">Subscription (Monthly)</span>
-                  <span className="sm:hidden">Monthly</span>
-                </span>
-                <span className="text-[8px] text-neutral-500/80 uppercase leading-none mt-0.5 md:mt-0 font-bold tracking-wide">
-                  Standard
+                  Best Value
                 </span>
               </button>
 
               <button
                 onClick={() => setPricingMode("single")}
-                className={`py-3 px-1 sm:px-4 rounded-xl text-[10px] sm:text-xs font-bold uppercase tracking-wider flex flex-col md:flex-row items-center justify-center gap-1.5 transition-all cursor-pointer select-none text-center ${
+                className={`py-3 px-3 sm:px-6 rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer select-none text-center ${
                   pricingMode === "single"
                     ? "bg-white text-black shadow-lg font-black"
                     : "text-gray-400 hover:text-white hover:bg-white/5"
                 }`}
               >
-                <span className="flex items-center gap-1 sm:gap-1.5 justify-center">
-                  <span className={`h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full transition-all shrink-0 ${pricingMode === "single" ? "bg-cyan-400 animate-pulse shadow-[0_0_8px_rgba(34,211,238,0.9)]" : "bg-cyan-500/40"}`} />
-                  <span className="hidden sm:inline">Single Track Release</span>
-                  <span className="sm:hidden">Single Track</span>
-                </span>
-                <span className={`text-[8px] px-1 py-0.5 rounded leading-none font-bold uppercase shrink-0 ${
+                <span className={`h-2 w-2 rounded-full transition-all shrink-0 ${pricingMode === "single" ? "bg-cyan-400 animate-pulse shadow-[0_0_8px_rgba(34,211,238,0.9)]" : "bg-cyan-500/40"}`} />
+                <span>Single Track Release</span>
+                <span className={`text-[9px] px-1.5 py-0.5 rounded leading-none font-bold uppercase shrink-0 ${
                   pricingMode === "single"
                     ? "bg-cyan-500/15 text-cyan-600 border border-cyan-500/20"
                     : "bg-cyan-500/10 text-cyan-400 border border-cyan-500/10"
                 }`}>
-                  One-time
+                  Per Release
                 </span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* 3-Column Plan Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch mb-24" id="pricing-grid-cards">
-          {activePlans.map((plan) => (
-            <div
-              key={plan.id}
-              className={`rounded-2xl border p-8 flex flex-col justify-between transition-all duration-300 relative ${
-                plan.popular 
-                  ? "border-purple-500 bg-white/10 backdrop-blur-md shadow-[0_0_40px_rgba(139,92,246,0.12)] md:-translate-y-2 z-10" 
-                  : "border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/10"
-              }`}
-            >
-              {plan.popular && (
-                <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-gradient-purple-cyan text-white text-[11px] font-extrabold uppercase tracking-widest flex items-center gap-1.5 shadow-md">
-                  <Sparkles className="h-3 w-3 animate-spin" /> Most Recommended
-                </div>
-              )}
+        {/* Dynamic Plan Cards Grid */}
+        <div className={`grid grid-cols-1 ${activePlans.length === 2 ? 'md:grid-cols-2 max-w-4xl mx-auto' : 'md:grid-cols-2 lg:grid-cols-3'} gap-6 lg:gap-8 items-stretch mb-24`} id="pricing-grid-cards">
+          {activePlans.map((plan) => {
+            const isOneTime = pricingMode === "single";
+            const priceInfo = getPlanPriceDetails(plan.id, isAnnual, isOneTime);
 
-              {/* Plan Metadata */}
-              <div>
-                <div className="flex justify-between items-start mb-4">
-                  <h3 className="text-xl font-bold text-white tracking-tight">{plan.name}</h3>
-                  {plan.id === "elite" && <Trophy className="h-5 w-5 text-yellow-500" />}
-                  {plan.id === "basic" && <Globe className="h-5 w-5 text-neutral-400" />}
-                </div>
+            return (
+              <div
+                key={plan.id}
+                className={`rounded-2xl border p-8 flex flex-col justify-between transition-all duration-300 relative ${
+                  plan.popular 
+                    ? "border-purple-500 bg-white/10 backdrop-blur-md shadow-[0_0_40px_rgba(139,92,246,0.12)] md:-translate-y-2 z-10" 
+                    : "border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/10"
+                }`}
+              >
+                {plan.popular && (
+                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-gradient-purple-cyan text-white text-[11px] font-extrabold uppercase tracking-widest flex items-center gap-1.5 shadow-md whitespace-nowrap">
+                    <Sparkles className="h-3 w-3 animate-spin" /> Most Recommended
+                  </div>
+                )}
 
-                {(() => {
-                  const isOneTime = pricingMode === "single";
-                  const priceInfo = getPlanPriceDetails(plan.id, pricingMode === "monthly" ? false : isAnnual, isOneTime);
-                  
-                  return (
-                    <div className="flex flex-col gap-1.5 mb-2">
-                      <div className="flex items-baseline gap-1.5 flex-wrap">
-                        {priceInfo.hasOffer ? (
-                          <>
-                            <span className="text-xl sm:text-2xl font-mono font-extrabold text-gray-500 line-through tracking-tight">₹{priceInfo.basePrice}</span>
-                            <span className="text-4xl sm:text-5xl font-mono font-extrabold text-white tracking-tight">₹{priceInfo.finalPrice}</span>
-                          </>
-                        ) : (
-                          <span className="text-4xl sm:text-5xl font-mono font-extrabold text-white tracking-tight">₹{priceInfo.basePrice}</span>
-                        )}
-                        <span className="text-gray-400 text-xs">/ {priceInfo.period}</span>
-                      </div>
-                      {priceInfo.hasOffer && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-red-400/10 text-red-400 border border-red-400/15">
-                            {priceInfo.discountPercent}% OFF
-                          </span>
-                          {priceInfo.offerLabel && (
-                            <span className="text-[10px] text-purple-400 font-bold uppercase tracking-wider">
-                              🎁 {priceInfo.offerLabel}
-                            </span>
-                          )}
-                        </div>
+                {/* Plan Metadata */}
+                <div>
+                  <div className="flex justify-between items-start mb-4">
+                    <h3 className="text-xl font-bold text-white tracking-tight">{plan.name}</h3>
+                    {plan.id.includes("elite") && <Trophy className="h-5 w-5 text-yellow-500 shrink-0" />}
+                    {plan.id.includes("basic") && <Globe className="h-5 w-5 text-neutral-400 shrink-0" />}
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 mb-2">
+                    <div className="flex items-baseline gap-1.5 flex-wrap">
+                      {priceInfo.hasOffer ? (
+                        <>
+                          <span className="text-xl sm:text-2xl font-mono font-extrabold text-gray-500 line-through tracking-tight">₹{priceInfo.basePrice}</span>
+                          <span className="text-4xl sm:text-5xl font-mono font-extrabold text-white tracking-tight">₹{priceInfo.finalPrice}</span>
+                        </>
+                      ) : (
+                        <span className="text-4xl sm:text-5xl font-mono font-extrabold text-white tracking-tight">₹{priceInfo.basePrice}</span>
                       )}
+                      <span className="text-gray-400 text-xs">/ {priceInfo.period}</span>
                     </div>
-                  );
-                })()}
-
-                <p className="text-gray-400 text-xs leading-relaxed mb-6 font-normal">
-                  {plan.description}
-                </p>
-
-                {/* Plan Features */}
-                <ul className="space-y-3.5 mb-8 border-t border-white/10 pt-6 text-sm" id={`features-${plan.id}`}>
-                  {plan.features.map((feature, fIdx) => (
-                    <li key={fIdx} className="flex items-start gap-2.5 text-neutral-300">
-                      <div className="mt-0.5 rounded bg-purple-500/10 p-0.5">
-                        <Check className="h-3.5 w-3.5 text-purple-400" />
+                    {priceInfo.hasOffer && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-red-400/10 text-red-400 border border-red-400/15">
+                          {priceInfo.discountPercent}% OFF
+                        </span>
+                        {priceInfo.offerLabel && (
+                          <span className="text-[10px] text-purple-400 font-bold uppercase tracking-wider">
+                            🎁 {priceInfo.offerLabel}
+                          </span>
+                        )}
                       </div>
-                      <span className="leading-tight text-xs font-normal text-neutral-300">{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+                    )}
+                  </div>
 
-              {/* CTA Button */}
-              {/* LINK: Dashboard Link Placeholder --> */}
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    if (pricingMode === "single") {
-                      window.dispatchEvent(new CustomEvent("open-single-track-distribute", { detail: { planId: plan.id } }));
-                    } else {
-                      window.dispatchEvent(new CustomEvent("open-apply-modal", { detail: { planId: plan.id, isAnnual } }));
-                    }
-                  }}
-                  className={`block w-full py-3.5 rounded-xl text-center text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer ${
-                    plan.popular
-                      ? "bg-white text-black hover:bg-gray-200 shadow-lg"
-                      : "bg-white/5 hover:bg-white/15 text-white border border-white/10"
-                  }`}
-                >
-                  {plan.ctaText}
-                </button>
+                  <p className="text-gray-400 text-xs leading-relaxed mb-6 font-normal">
+                    {plan.description}
+                  </p>
+
+                  {/* Plan Features */}
+                  <ul className="space-y-3.5 mb-8 border-t border-white/10 pt-6 text-sm" id={`features-${plan.id}`}>
+                    {plan.features.map((feature, fIdx) => (
+                      <li key={fIdx} className="flex items-start gap-2.5 text-neutral-300">
+                        <div className="mt-0.5 rounded bg-purple-500/10 p-0.5 shrink-0">
+                          <Check className="h-3.5 w-3.5 text-purple-400" />
+                        </div>
+                        <span className="leading-tight text-xs font-normal text-neutral-300">{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* CTA Button */}
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (pricingMode === "single") {
+                        window.dispatchEvent(new CustomEvent("open-single-track-distribute", { detail: { planId: plan.id } }));
+                      } else {
+                        window.dispatchEvent(new CustomEvent("open-apply-modal", { detail: { planId: plan.id, isAnnual: true } }));
+                      }
+                    }}
+                    className={`block w-full py-3.5 rounded-xl text-center text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer ${
+                      plan.popular
+                        ? "bg-white text-black hover:bg-gray-200 shadow-lg"
+                        : "bg-white/5 hover:bg-white/15 text-white border border-white/10"
+                    }`}
+                  >
+                    {plan.ctaText || (pricingMode === "single" ? "Launch Single Track" : "Apply for Distribution")}
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Free Distribution Card Banner */}

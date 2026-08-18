@@ -8,13 +8,76 @@ import {
   ShieldCheck, Search, Users, CheckCircle2, XCircle, Clock, TrendingUp, 
   LogOut, ArrowLeft, Mail, Phone, User, Calendar, CreditCard, Filter, 
   Check, X, Trash2, ArrowUpDown, Sparkles, RefreshCw, Send, ShieldAlert,
-  ExternalLink, Tag, Edit, Percent, AlertCircle, Music, Layers, Download, Image, Copy, Instagram
+  ExternalLink, Tag, Edit, Percent, AlertCircle, Music, Layers, Download, Image, Copy, Instagram,
+  Plus, CheckSquare, Square, Eye, EyeOff, Sliders, ToggleLeft, ToggleRight
 } from "lucide-react";
 import Logo from "./Logo";
-import { getStoredOffers, saveStoredOffers, getPlanPriceDetails, BASE_PRICES } from "../lib/pricing";
+import { 
+  getStoredOffers, 
+  saveStoredOffers, 
+  getPlanPriceDetails, 
+  BASE_PRICES,
+  getStoredPlans,
+  saveStoredPlans,
+  saveOrUpdatePlan,
+  togglePlanActive,
+  deletePlan,
+  resetPlansToDefault,
+  AVAILABLE_PLAN_FEATURES
+} from "../lib/pricing";
+import { PricingPlan } from "../types";
 import { supabase } from "../lib/supabase";
 
-const SUPABASE_SQL_CODE = `-- 0. CREATE PLAN OFFERS TABLE (PROMOTIONAL PRICING)
+const SUPABASE_SQL_CODE = `-- ==============================================================================
+-- WAVORA LIVE COMPLETE SUPABASE SCHEMA (ALL NEW FEATURES & MIGRATIONS)
+-- Run this complete script in Supabase Dashboard -> SQL Editor -> New Query
+-- ==============================================================================
+
+-- 1. DYNAMIC DISTRIBUTION PLANS CATALOG TABLE
+CREATE TABLE IF NOT EXISTS public.distribution_plans (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    base_price DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+    offer_price DECIMAL(10, 2),
+    offer_label TEXT,
+    period TEXT NOT NULL DEFAULT 'year',
+    plan_type TEXT NOT NULL DEFAULT 'annual', -- 'annual' or 'single'
+    description TEXT,
+    popular BOOLEAN DEFAULT false,
+    is_active BOOLEAN DEFAULT true,
+    features JSONB DEFAULT '[]'::jsonb,
+    cta_text TEXT DEFAULT 'Apply for Distribution',
+    accent TEXT DEFAULT 'border-white/10 hover:border-white/20 bg-neutral-900/40',
+    is_custom BOOLEAN DEFAULT false,
+    sort_order INT DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- Enable RLS & Policies for distribution_plans
+ALTER TABLE public.distribution_plans ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS wavora_policy_select_plans ON public.distribution_plans;
+DROP POLICY IF EXISTS wavora_policy_insert_plans ON public.distribution_plans;
+DROP POLICY IF EXISTS wavora_policy_update_plans ON public.distribution_plans;
+DROP POLICY IF EXISTS wavora_policy_delete_plans ON public.distribution_plans;
+
+CREATE POLICY wavora_policy_select_plans ON public.distribution_plans FOR SELECT USING (true);
+CREATE POLICY wavora_policy_insert_plans ON public.distribution_plans FOR INSERT WITH CHECK (true);
+CREATE POLICY wavora_policy_update_plans ON public.distribution_plans FOR UPDATE USING (true);
+CREATE POLICY wavora_policy_delete_plans ON public.distribution_plans FOR DELETE USING (true);
+
+-- Seed Initial Default Plans if table is empty
+INSERT INTO public.distribution_plans (id, name, base_price, offer_price, offer_label, period, plan_type, description, popular, is_active, features, cta_text, accent, is_custom, sort_order)
+VALUES
+('basic', 'Basic Plan', 799.00, 399.00, '50% Launch Off', 'year', 'annual', 'Perfect for bedroom producers and beginners starting their musical journey.', false, true, '["Distribute to 150+ digital streaming platforms", "80% royalty split to absolute artist", "7 days standard turnaround time", "Standard support via WhatsApp, call & email", "Real-time workspace dashboard access", "Official Artist Channel (OAC) setup"]'::jsonb, 'Apply for Distribution', 'border-white/10 hover:border-white/20 bg-neutral-900/40', false, 1),
+('pro', 'Pro Artist Plan', 1499.00, 1199.00, 'Recommended', 'year', 'annual', 'Built for growing artists ready to scale and understand their audience.', true, true, '["Distribute to 150+ digital streaming platforms", "90% royalty split to absolute artist", "3-5 days expedited release", "Priority WhatsApp, email & call support", "Official Artist Channel (OAC) setup", "Spotify and Apple Artists verification", "C and P copyright line ownership"]'::jsonb, 'Apply for Distribution', 'border-purple-500/40 hover:border-purple-500/60 bg-purple-950/20', false, 2),
+('elite', 'Elite Label Plan', 2499.00, 1999.00, 'Best Value', 'year', 'annual', 'The ultimate toolkit for serious professional artists and indie labels.', false, true, '["Distribute to 150+ digital streaming platforms", "100% royalty split to absolute artist", "2-3 days fastest express release", "Dedicated WhatsApp, call & email support", "Get showcased directly at Wavora events", "Spotify and Apple Artists verification", "Official Artist Channel (OAC) setup", "Next-gen AI music distribution", "Custom record label name branding", "C and P copyright line ownership"]'::jsonb, 'Apply for Distribution', 'border-cyan-500/30 hover:border-cyan-500/50 bg-cyan-950/15', false, 3),
+('single-basic', 'Basic Single', 49.00, 19.00, 'Early Bird', 'one-time release', 'single', 'Launch a single track directly to top platforms. Standard validation & 80% split.', false, true, '["Distribute to 150+ digital streaming platforms", "80% royalty split to absolute artist", "7 days standard turnaround time", "Standard support via WhatsApp, call & email", "Free ISRC and UPC barcode generation"]'::jsonb, 'Launch Single Track', 'border-white/10 hover:border-white/20 bg-neutral-900/40', false, 4),
+('single-pro', 'Pro Single', 99.00, 39.00, 'Most Popular', 'one-time release', 'single', 'Expedited single track launch with synced lyrics metadata and 90% artist split.', true, true, '["Distribute to 150+ digital streaming platforms", "90% royalty split to absolute artist", "3-5 days expedited release", "Priority WhatsApp, email & call support", "Synchronized lyrics text syncing support", "Free ISRC and UPC barcode generation", "C and P copyright line ownership"]'::jsonb, 'Launch Single Track', 'border-purple-500/40 hover:border-purple-500/60 bg-purple-950/20', false, 5),
+('single-elite', 'Elite Single (Dolby Atmos & Pro)', 199.00, 79.00, 'All-Inclusive', 'one-time release', 'single', 'All-inclusive single track distribution with Spatial Audio/Dolby Atmos delivery & 100% split.', false, true, '["Distribute to 150+ digital streaming platforms", "100% royalty split to absolute artist", "2-3 days fastest express release", "Dedicated WhatsApp, call & email support", "Professional Dolby Atmos / Spatial Audio checks", "YouTube Content ID audio fingerprinting", "Synchronized lyrics text syncing support", "Free ISRC and UPC barcode generation", "C and P copyright line ownership", "Custom record label name branding"]'::jsonb, 'Launch Single Track', 'border-cyan-500/30 hover:border-cyan-500/50 bg-cyan-950/15', false, 6)
+ON CONFLICT (id) DO NOTHING;
+
+-- 2. PROMOTIONAL OFFERS TABLE (PROMO PRICING OVERRIDES)
 CREATE TABLE IF NOT EXISTS public.plan_offers (
     plan_id TEXT PRIMARY KEY,
     annual_offer_price DECIMAL(10, 2),
@@ -29,18 +92,19 @@ DROP POLICY IF EXISTS wavora_policy_select_plan_offers ON public.plan_offers;
 DROP POLICY IF EXISTS wavora_policy_insert_plan_offers ON public.plan_offers;
 DROP POLICY IF EXISTS wavora_policy_update_plan_offers ON public.plan_offers;
 DROP POLICY IF EXISTS wavora_policy_delete_plan_offers ON public.plan_offers;
+
 CREATE POLICY wavora_policy_select_plan_offers ON public.plan_offers FOR SELECT USING (true);
 CREATE POLICY wavora_policy_insert_plan_offers ON public.plan_offers FOR INSERT WITH CHECK (true);
 CREATE POLICY wavora_policy_update_plan_offers ON public.plan_offers FOR UPDATE USING (true);
 CREATE POLICY wavora_policy_delete_plan_offers ON public.plan_offers FOR DELETE USING (true);
 
--- Ensure fields exist on existing table setups as well
+-- Ensure columns exist on existing table setups as well
 ALTER TABLE public.plan_offers ADD COLUMN IF NOT EXISTS annual_offer_price DECIMAL(10, 2);
 ALTER TABLE public.plan_offers ADD COLUMN IF NOT EXISTS monthly_offer_price DECIMAL(10, 2);
 ALTER TABLE public.plan_offers ADD COLUMN IF NOT EXISTS one_time_offer_price DECIMAL(10, 2);
 ALTER TABLE public.plan_offers ADD COLUMN IF NOT EXISTS offer_label TEXT;
 
--- 1. CREATE TABLES WITH STABLE RELATIONSHIPS AND COLUMNS
+-- 3. SUBSCRIPTION & ANNUAL APPLICATIONS TABLE
 CREATE TABLE IF NOT EXISTS public.applications (
     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
     user_id UUID,
@@ -56,6 +120,29 @@ CREATE TABLE IF NOT EXISTS public.applications (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS user_id UUID;
+ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS plan TEXT;
+ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS is_annual BOOLEAN DEFAULT false;
+ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS email TEXT;
+ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS full_name TEXT;
+ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS stage_name TEXT;
+ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS contact_number TEXT;
+ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS referral TEXT;
+ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS receipt TEXT;
+ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'pending';
+
+ALTER TABLE public.applications ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS wavora_policy_select_applications ON public.applications;
+DROP POLICY IF EXISTS wavora_policy_insert_applications ON public.applications;
+DROP POLICY IF EXISTS wavora_policy_update_applications ON public.applications;
+DROP POLICY IF EXISTS wavora_policy_delete_applications ON public.applications;
+
+CREATE POLICY wavora_policy_select_applications ON public.applications FOR SELECT USING (true);
+CREATE POLICY wavora_policy_insert_applications ON public.applications FOR INSERT WITH CHECK (true);
+CREATE POLICY wavora_policy_update_applications ON public.applications FOR UPDATE USING (true);
+CREATE POLICY wavora_policy_delete_applications ON public.applications FOR DELETE USING (true);
+
+-- 4. FREE DISTRIBUTION APPLICATIONS TABLE
 CREATE TABLE IF NOT EXISTS public.free_applications (
     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
     user_id UUID,
@@ -70,6 +157,28 @@ CREATE TABLE IF NOT EXISTS public.free_applications (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS user_id UUID;
+ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS full_name TEXT;
+ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS email TEXT;
+ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS instagram_handle TEXT;
+ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS stage_name TEXT;
+ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS primary_genre TEXT;
+ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS spotify_profile TEXT;
+ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS why_wavora TEXT;
+ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'pending';
+
+ALTER TABLE public.free_applications ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS wavora_policy_select_free_apps ON public.free_applications;
+DROP POLICY IF EXISTS wavora_policy_insert_free_apps ON public.free_applications;
+DROP POLICY IF EXISTS wavora_policy_update_free_apps ON public.free_applications;
+DROP POLICY IF EXISTS wavora_policy_delete_free_apps ON public.free_applications;
+
+CREATE POLICY wavora_policy_select_free_apps ON public.free_applications FOR SELECT USING (true);
+CREATE POLICY wavora_policy_insert_free_apps ON public.free_applications FOR INSERT WITH CHECK (true);
+CREATE POLICY wavora_policy_update_free_apps ON public.free_applications FOR UPDATE USING (true);
+CREATE POLICY wavora_policy_delete_free_apps ON public.free_applications FOR DELETE USING (true);
+
+-- 5. SINGLE TRACK RELEASES TABLE
 CREATE TABLE IF NOT EXISTS public.single_track_releases (
     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
     user_id UUID,
@@ -103,7 +212,6 @@ CREATE TABLE IF NOT EXISTS public.single_track_releases (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- Ensure fields exist on existing table setups as well
 ALTER TABLE public.single_track_releases ADD COLUMN IF NOT EXISTS title TEXT;
 ALTER TABLE public.single_track_releases ADD COLUMN IF NOT EXISTS artist TEXT;
 ALTER TABLE public.single_track_releases ADD COLUMN IF NOT EXISTS featured_artists TEXT;
@@ -132,77 +240,7 @@ ALTER TABLE public.single_track_releases ADD COLUMN IF NOT EXISTS contact_number
 ALTER TABLE public.single_track_releases ADD COLUMN IF NOT EXISTS language TEXT;
 ALTER TABLE public.single_track_releases ADD COLUMN IF NOT EXISTS clip_start_time TEXT;
 
-ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS user_id UUID;
-ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS plan TEXT;
-ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS is_annual BOOLEAN DEFAULT false;
-ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS email TEXT;
-ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS full_name TEXT;
-ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS stage_name TEXT;
-ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS contact_number TEXT;
-ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS referral TEXT;
-ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS receipt TEXT;
-ALTER TABLE public.applications ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'pending';
-
-ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS user_id UUID;
-ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS full_name TEXT;
-ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS email TEXT;
-ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS instagram_handle TEXT;
-ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS stage_name TEXT;
-ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS primary_genre TEXT;
-ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS spotify_profile TEXT;
-ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS why_wavora TEXT;
-ALTER TABLE public.free_applications ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'pending';
-
--- 2. ENABLE ROW LEVEL SECURITY (RLS) FOR SECURITY AND SYNCING
-ALTER TABLE public.applications ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.free_applications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.single_track_releases ENABLE ROW LEVEL SECURITY;
-
--- 3. CREATE DYNAMIC POLICIES WITH FULL COOPERATIVE DEFIANT PERMISSIONS
-DROP POLICY IF EXISTS "Allow public read access to applications" ON public.applications;
-DROP POLICY IF EXISTS "Allow public insert to applications" ON public.applications;
-DROP POLICY IF EXISTS "Allow public update to applications" ON public.applications;
-DROP POLICY IF EXISTS "Allow public delete to applications" ON public.applications;
-DROP POLICY IF EXISTS allow_select_applications ON public.applications;
-DROP POLICY IF EXISTS allow_insert_applications ON public.applications;
-DROP POLICY IF EXISTS allow_update_applications ON public.applications;
-DROP POLICY IF EXISTS allow_delete_applications ON public.applications;
-DROP POLICY IF EXISTS wavora_policy_select_applications ON public.applications;
-DROP POLICY IF EXISTS wavora_policy_insert_applications ON public.applications;
-DROP POLICY IF EXISTS wavora_policy_update_applications ON public.applications;
-DROP POLICY IF EXISTS wavora_policy_delete_applications ON public.applications;
-
-CREATE POLICY wavora_policy_select_applications ON public.applications FOR SELECT USING (true);
-CREATE POLICY wavora_policy_insert_applications ON public.applications FOR INSERT WITH CHECK (true);
-CREATE POLICY wavora_policy_update_applications ON public.applications FOR UPDATE USING (true);
-CREATE POLICY wavora_policy_delete_applications ON public.applications FOR DELETE USING (true);
-
-DROP POLICY IF EXISTS "Allow public read access to free_applications" ON public.free_applications;
-DROP POLICY IF EXISTS "Allow public insert to free_applications" ON public.free_applications;
-DROP POLICY IF EXISTS "Allow public update to free_applications" ON public.free_applications;
-DROP POLICY IF EXISTS "Allow public delete to free_applications" ON public.free_applications;
-DROP POLICY IF EXISTS allow_select_free_applications ON public.free_applications;
-DROP POLICY IF EXISTS allow_insert_free_applications ON public.free_applications;
-DROP POLICY IF EXISTS allow_update_free_applications ON public.free_applications;
-DROP POLICY IF EXISTS allow_delete_free_applications ON public.free_applications;
-DROP POLICY IF EXISTS wavora_policy_select_free_apps ON public.free_applications;
-DROP POLICY IF EXISTS wavora_policy_insert_free_apps ON public.free_applications;
-DROP POLICY IF EXISTS wavora_policy_update_free_apps ON public.free_applications;
-DROP POLICY IF EXISTS wavora_policy_delete_free_apps ON public.free_applications;
-
-CREATE POLICY wavora_policy_select_free_apps ON public.free_applications FOR SELECT USING (true);
-CREATE POLICY wavora_policy_insert_free_apps ON public.free_applications FOR INSERT WITH CHECK (true);
-CREATE POLICY wavora_policy_update_free_apps ON public.free_applications FOR UPDATE USING (true);
-CREATE POLICY wavora_policy_delete_free_apps ON public.free_applications FOR DELETE USING (true);
-
-DROP POLICY IF EXISTS "Allow public read access to single_track_releases" ON public.single_track_releases;
-DROP POLICY IF EXISTS "Allow public insert to single_track_releases" ON public.single_track_releases;
-DROP POLICY IF EXISTS "Allow public update to single_track_releases" ON public.single_track_releases;
-DROP POLICY IF EXISTS "Allow public delete to single_track_releases" ON public.single_track_releases;
-DROP POLICY IF EXISTS allow_select_single_releases ON public.single_track_releases;
-DROP POLICY IF EXISTS allow_insert_single_releases ON public.single_track_releases;
-DROP POLICY IF EXISTS allow_update_single_releases ON public.single_track_releases;
-DROP POLICY IF EXISTS allow_delete_single_releases ON public.single_track_releases;
 DROP POLICY IF EXISTS wavora_policy_select_single_releases ON public.single_track_releases;
 DROP POLICY IF EXISTS wavora_policy_insert_single_releases ON public.single_track_releases;
 DROP POLICY IF EXISTS wavora_policy_update_single_releases ON public.single_track_releases;
@@ -213,20 +251,16 @@ CREATE POLICY wavora_policy_insert_single_releases ON public.single_track_releas
 CREATE POLICY wavora_policy_update_single_releases ON public.single_track_releases FOR UPDATE USING (true);
 CREATE POLICY wavora_policy_delete_single_releases ON public.single_track_releases FOR DELETE USING (true);
 
--- 4. INSERT STORAGE BUCKETS
+-- 6. STORAGE BUCKETS CONFIGURATION
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('single-releases', 'single-releases', true)
 ON CONFLICT (id) DO NOTHING;
 
--- 5. STORAGE BUCKET POLICIES FOR 'single-releases'
-DROP POLICY IF EXISTS "Public Select Objects" ON storage.objects;
-DROP POLICY IF EXISTS "Public Upload Objects" ON storage.objects;
-DROP POLICY IF EXISTS "Public Update Objects" ON storage.objects;
-DROP POLICY IF EXISTS "Public Delete Objects" ON storage.objects;
-DROP POLICY IF EXISTS public_select_objects ON storage.objects;
-DROP POLICY IF EXISTS public_upload_objects ON storage.objects;
-DROP POLICY IF EXISTS public_update_objects ON storage.objects;
-DROP POLICY IF EXISTS public_delete_objects ON storage.objects;
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('receipts', 'receipts', true)
+ON CONFLICT (id) DO NOTHING;
+
+-- Storage Policies for 'single-releases'
 DROP POLICY IF EXISTS wavora_storage_select_single_releases ON storage.objects;
 DROP POLICY IF EXISTS wavora_storage_insert_single_releases ON storage.objects;
 DROP POLICY IF EXISTS wavora_storage_update_single_releases ON storage.objects;
@@ -236,6 +270,17 @@ CREATE POLICY wavora_storage_select_single_releases ON storage.objects FOR SELEC
 CREATE POLICY wavora_storage_insert_single_releases ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'single-releases');
 CREATE POLICY wavora_storage_update_single_releases ON storage.objects FOR UPDATE USING (bucket_id = 'single-releases');
 CREATE POLICY wavora_storage_delete_single_releases ON storage.objects FOR DELETE USING (bucket_id = 'single-releases');
+
+-- Storage Policies for 'receipts'
+DROP POLICY IF EXISTS wavora_storage_select_receipts ON storage.objects;
+DROP POLICY IF EXISTS wavora_storage_insert_receipts ON storage.objects;
+DROP POLICY IF EXISTS wavora_storage_update_receipts ON storage.objects;
+DROP POLICY IF EXISTS wavora_storage_delete_receipts ON storage.objects;
+
+CREATE POLICY wavora_storage_select_receipts ON storage.objects FOR SELECT USING (bucket_id = 'receipts');
+CREATE POLICY wavora_storage_insert_receipts ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'receipts');
+CREATE POLICY wavora_storage_update_receipts ON storage.objects FOR UPDATE USING (bucket_id = 'receipts');
+CREATE POLICY wavora_storage_delete_receipts ON storage.objects FOR DELETE USING (bucket_id = 'receipts');
 `;
 
 // Pre-seeded applications if none exist in localStorage
@@ -356,8 +401,32 @@ export default function AdminPanel({ onBackToMain }: AdminPanelProps) {
   // Core Data State
   const [applications, setApplications] = useState<any[]>([]);
   const [selectedApp, setSelectedApp] = useState<any | null>(null);
-  const [activeTab, setActiveTab] = useState<"submissions" | "offers" | "free-submissions" | "single-releases">("submissions");
+  const [activeTab, setActiveTab] = useState<"submissions" | "offers" | "free-submissions" | "single-releases" | "plans">("submissions");
   const [offers, setOffers] = useState(() => getStoredOffers());
+
+  // Plan Management State
+  const [plansList, setPlansList] = useState<PricingPlan[]>(() => getStoredPlans());
+  const [planFilter, setPlanFilter] = useState<"all" | "annual" | "single" | "active" | "inactive">("all");
+  const [editingPlan, setEditingPlan] = useState<PricingPlan | null>(null);
+  const [isCreatingPlan, setIsCreatingPlan] = useState(false);
+  const [planModalOpen, setPlanModalOpen] = useState(false);
+  const [planForm, setPlanForm] = useState<Partial<PricingPlan>>({
+    id: "",
+    name: "",
+    basePrice: 999,
+    offerPrice: null,
+    offerLabel: "",
+    period: "year",
+    planType: "annual",
+    description: "",
+    popular: false,
+    isActive: true,
+    features: [AVAILABLE_PLAN_FEATURES[0], AVAILABLE_PLAN_FEATURES[1], AVAILABLE_PLAN_FEATURES[5]],
+    ctaText: "Apply for Distribution"
+  });
+  const [customFeatureText, setCustomFeatureText] = useState("");
+  const [planSearchFeature, setPlanSearchFeature] = useState("");
+  const [planActionMessage, setPlanActionMessage] = useState<string | null>(null);
 
   // Free Tier Applications State
   const [freeApplications, setFreeApplications] = useState<any[]>([]);
@@ -711,10 +780,12 @@ ${single.lyrics || 'No associated lyrics provided.'}
     loadApplications();
     loadFreeApplications();
     loadSingleReleases();
+    setPlansList(getStoredPlans());
     const handleStorageChange = () => {
       loadApplications();
       loadFreeApplications();
       loadSingleReleases();
+      setPlansList(getStoredPlans());
     };
     const handleFreeChange = () => {
       loadFreeApplications();
@@ -722,13 +793,18 @@ ${single.lyrics || 'No associated lyrics provided.'}
     const handleSingleChange = () => {
       loadSingleReleases();
     };
+    const handlePlansChange = () => {
+      setPlansList(getStoredPlans());
+    };
     window.addEventListener("storage", handleStorageChange);
     window.addEventListener("wavora_free_applications_updated", handleFreeChange);
     window.addEventListener("wavora_single_track_releases_updated", handleSingleChange);
+    window.addEventListener("wavora_plans_updated", handlePlansChange);
     return () => {
       window.removeEventListener("storage", handleStorageChange);
       window.removeEventListener("wavora_free_applications_updated", handleFreeChange);
       window.removeEventListener("wavora_single_track_releases_updated", handleSingleChange);
+      window.removeEventListener("wavora_plans_updated", handlePlansChange);
     };
   }, []);
 
@@ -949,6 +1025,143 @@ ${single.lyrics || 'No associated lyrics provided.'}
     } catch (err) {
       console.warn("Exception during remote single release deletion:", err);
     }
+  };
+
+  // Plan Management Handlers
+  const handleTogglePlanActive = (planId: string) => {
+    const res = togglePlanActive(planId);
+    setPlansList(getStoredPlans());
+    setPlanActionMessage(res.message);
+    setTimeout(() => setPlanActionMessage(null), 3500);
+  };
+
+  const handleOpenNewPlan = () => {
+    setIsCreatingPlan(true);
+    setEditingPlan(null);
+    setPlanForm({
+      id: `custom-plan-${Date.now()}`,
+      name: "",
+      basePrice: 999,
+      offerPrice: null,
+      offerLabel: "",
+      period: "year",
+      planType: "annual",
+      description: "",
+      popular: false,
+      isActive: true,
+      features: [
+        AVAILABLE_PLAN_FEATURES[0],
+        AVAILABLE_PLAN_FEATURES[1],
+        AVAILABLE_PLAN_FEATURES[5],
+        AVAILABLE_PLAN_FEATURES[8]
+      ],
+      ctaText: "Apply for Distribution",
+      isCustom: true
+    });
+    setCustomFeatureText("");
+    setPlanModalOpen(true);
+  };
+
+  const handleOpenEditPlan = (plan: PricingPlan) => {
+    setIsCreatingPlan(false);
+    setEditingPlan(plan);
+    setPlanForm({
+      ...plan,
+      features: [...plan.features]
+    });
+    setCustomFeatureText("");
+    setPlanModalOpen(true);
+  };
+
+  const handleSavePlanForm = () => {
+    if (!planForm.name || !planForm.name.trim()) {
+      alert("Please provide a name for the plan.");
+      return;
+    }
+    if (planForm.basePrice === undefined || planForm.basePrice === null || planForm.basePrice < 0) {
+      alert("Please provide a valid base price.");
+      return;
+    }
+    if (!planForm.features || planForm.features.length === 0) {
+      alert("Please select at least 1 feature for this plan.");
+      return;
+    }
+
+    let planId = planForm.id;
+    if (!planId || planId.trim() === "") {
+      const prefix = planForm.planType === "single" ? "single-" : "";
+      const slug = planForm.name.toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-");
+      planId = `${prefix}${slug}-${Date.now().toString().slice(-4)}`;
+    }
+
+    const planToSave: PricingPlan = {
+      id: planId,
+      name: planForm.name.trim(),
+      basePrice: Number(planForm.basePrice),
+      offerPrice: planForm.offerPrice !== null && planForm.offerPrice !== undefined && planForm.offerPrice > 0 ? Number(planForm.offerPrice) : null,
+      offerLabel: planForm.offerLabel?.trim() || "",
+      period: planForm.period || (planForm.planType === "single" ? "one-time release" : "year"),
+      planType: planForm.planType || "annual",
+      description: planForm.description?.trim() || "",
+      popular: Boolean(planForm.popular),
+      isActive: planForm.isActive !== false,
+      features: planForm.features || [],
+      ctaText: planForm.ctaText?.trim() || (planForm.planType === "single" ? "Launch Single Track" : "Apply for Distribution"),
+      isCustom: planForm.isCustom ?? true,
+      accent: planForm.accent || (planForm.planType === "single" ? "border-cyan-500/30 hover:border-cyan-500/50 bg-cyan-950/15" : "border-purple-500/40 hover:border-purple-500/60 bg-purple-950/20")
+    };
+
+    saveOrUpdatePlan(planToSave);
+    setPlansList(getStoredPlans());
+    setPlanModalOpen(false);
+    setPlanActionMessage(`Plan "${planToSave.name}" saved successfully and synced live.`);
+    setTimeout(() => setPlanActionMessage(null), 3500);
+  };
+
+  const handleDeletePlan = (planId: string, planName: string) => {
+    if (confirm(`Are you sure you want to permanently delete plan "${planName}"?`)) {
+      deletePlan(planId);
+      setPlansList(getStoredPlans());
+      setPlanActionMessage(`Plan "${planName}" deleted.`);
+      setTimeout(() => setPlanActionMessage(null), 3500);
+    }
+  };
+
+  const handleResetPlans = () => {
+    if (confirm("Reset all plans back to the default Wavora catalog (Basic, Pro, Elite)? This will reset custom additions.")) {
+      resetPlansToDefault();
+      setPlansList(getStoredPlans());
+      setPlanActionMessage("All plans reset to platform defaults.");
+      setTimeout(() => setPlanActionMessage(null), 3500);
+    }
+  };
+
+  const handleToggleFeatureInPlan = (feature: string) => {
+    const current = planForm.features || [];
+    if (current.includes(feature)) {
+      setPlanForm(prev => ({
+        ...prev,
+        features: current.filter(f => f !== feature)
+      }));
+    } else {
+      setPlanForm(prev => ({
+        ...prev,
+        features: [...current, feature]
+      }));
+    }
+  };
+
+  const handleAddCustomFeatureToPlan = () => {
+    if (!customFeatureText.trim()) return;
+    const trimmed = customFeatureText.trim();
+    const current = planForm.features || [];
+    if (!current.includes(trimmed)) {
+      setPlanForm(prev => ({
+        ...prev,
+        features: [...current, trimmed]
+      }));
+    }
+    setCustomFeatureText("");
   };
 
   // Reset to default seed data of 4 mock items + clear localStorage overrides
@@ -1395,7 +1608,7 @@ ${single.lyrics || 'No associated lyrics provided.'}
         </div>
 
         {/* Navigation Tabs bar */}
-        <div className="lg:col-span-12 flex flex-wrap gap-1.5 p-1 bg-[#050507] border border-white/5 rounded-xl self-start max-w-4xl shadow-inner mb-2 z-10 w-full md:w-auto">
+        <div className="lg:col-span-12 flex flex-wrap gap-1.5 p-1 bg-[#050507] border border-white/5 rounded-xl self-start max-w-5xl shadow-inner mb-2 z-10 w-full md:w-auto">
           <button
             onClick={() => setActiveTab("submissions")}
             className={`flex-1 min-w-[120px] py-2 px-4 rounded-lg text-[10px] font-extrabold uppercase tracking-widest transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 ${
@@ -1437,6 +1650,17 @@ ${single.lyrics || 'No associated lyrics provided.'}
             {singleReleases.filter(r => r.status === "pending" || r.status === "Live & Transmitting").length > 0 && (
               <span className="w-1.5 h-1.5 rounded-full bg-purple-500 block animate-pulse" />
             )}
+          </button>
+          <button
+            onClick={() => setActiveTab("plans")}
+            className={`flex-1 min-w-[120px] py-2 px-3.5 rounded-lg text-[10px] font-extrabold uppercase tracking-widest transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 ${
+              activeTab === "plans"
+                ? "bg-white text-black font-black shadow-lg"
+                : "text-gray-400 hover:text-white"
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5 text-emerald-400" />
+            Plans & Features ({plansList.filter(p => p.isActive !== false).length}/{plansList.length} Active)
           </button>
           <button
             onClick={() => setActiveTab("offers")}
@@ -2715,204 +2939,670 @@ ${single.lyrics || 'No associated lyrics provided.'}
               )}
             </div>
           </>
-        ) : (
-          <div className="lg:col-span-12 bg-[#0B0B0F]/90 border border-white/10 rounded-2xl p-6 sm:p-8 shadow-[0_15px_30px_rgba(0,0,0,0.4)] space-y-8" id="admin-offers-panel">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/5 pb-6 gap-4">
-              <div>
-                <h3 className="text-sm font-extrabold text-white tracking-wider uppercase flex items-center gap-2 font-mono">
-                  <Tag className="h-4 w-4 text-purple-400" />
-                  DYNAMIC PROMOTIONAL OFFERS MANAGER
-                </h3>
-                <p className="text-xs text-gray-400 mt-1 font-medium leading-relaxed">
-                  Offer custom promotional prices on plans. Base prices remain unchanged, but if configured, the main price gets crossed-out (line-through), and the promotional offer is displayed with a dynamic percentage cut calculation across Wavora Live.
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleClearOffers}
-                  className="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 hover:border-red-500/30 rounded-xl text-[10px] font-extrabold uppercase tracking-widest transition-all cursor-pointer flex items-center gap-1.5"
+        ) : activeTab === "plans" ? (
+          <div className="lg:col-span-12 space-y-8" id="admin-plans-panel">
+            {/* Action Feedback Banner */}
+            {planActionMessage && (
+              <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/30 text-xs text-purple-300 flex items-center justify-between animate-fadeIn">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-purple-400" />
+                  <span className="font-semibold">{planActionMessage}</span>
+                </div>
+                <button 
+                  onClick={() => setPlanActionMessage(null)}
+                  className="text-gray-400 hover:text-white p-1 cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
-                  Reset Normal Prices
                 </button>
+              </div>
+            )}
+
+            {/* SECTION 1: Dynamic Plans Catalog & Active/Inactive Toggles */}
+            <div className="bg-[#0B0B0F]/90 border border-white/10 rounded-2xl p-6 sm:p-8 shadow-[0_15px_30px_rgba(0,0,0,0.4)] space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/5 pb-6 gap-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[9px] font-black uppercase tracking-widest border border-purple-500/30">
+                      Catalog Control
+                    </span>
+                    <span className="text-[10px] text-gray-500 font-mono">
+                      {plansList.filter(p => p.isActive !== false).length} Active Live / {plansList.length} Total
+                    </span>
+                  </div>
+                  <h3 className="text-base sm:text-lg font-extrabold text-white tracking-tight uppercase flex items-center gap-2 mt-1">
+                    <Sliders className="h-5 w-5 text-purple-400" />
+                    Distribution Plans & Feature Manager
+                  </h3>
+                  <p className="text-xs text-gray-400 mt-1 font-medium leading-relaxed max-w-3xl">
+                    Add new distribution packages, tick/untick features, edit pricing, or toggle plans active/inactive with 1-click. Inactive plans are instantly hidden from public visitors and checkout.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleResetPlans}
+                    className="px-3.5 py-2 bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white border border-white/10 rounded-xl text-[10px] font-extrabold uppercase tracking-widest transition-all cursor-pointer flex items-center gap-1.5"
+                    title="Reset to default Wavora plans"
+                  >
+                    <RefreshCw className="h-3 w-3 text-gray-400" />
+                    Reset Defaults
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenNewPlan}
+                    className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-[10px] font-extrabold uppercase tracking-widest transition-all shadow-[0_0_20px_rgba(168,85,247,0.3)] hover:shadow-[0_0_25px_rgba(168,85,247,0.5)] cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    + Add New Plan
+                  </button>
+                </div>
+              </div>
+
+              {/* Filter Pills */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-[10px] font-mono font-bold text-gray-500 uppercase mr-1">Filter:</span>
+                {(
+                  [
+                    { id: "all", label: `All Plans (${plansList.length})` },
+                    { id: "annual", label: `Annual (${plansList.filter(p => p.planType !== "single").length})` },
+                    { id: "single", label: `Single Tracks (${plansList.filter(p => p.planType === "single").length})` },
+                    { id: "active", label: `Active Live (${plansList.filter(p => p.isActive !== false).length})` },
+                    { id: "inactive", label: `Inactive Hidden (${plansList.filter(p => p.isActive === false).length})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setPlanFilter(tab.id)}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                      planFilter === tab.id
+                        ? "bg-purple-600 text-white shadow-sm"
+                        : "bg-[#050507] text-gray-400 hover:text-white border border-white/5"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Plans Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {plansList
+                  .filter(plan => {
+                    if (planFilter === "annual") return plan.planType !== "single";
+                    if (planFilter === "single") return plan.planType === "single";
+                    if (planFilter === "active") return plan.isActive !== false;
+                    if (planFilter === "inactive") return plan.isActive === false;
+                    return true;
+                  })
+                  .map((plan) => {
+                    const isPlanActive = plan.isActive !== false;
+                    const priceDetails = getPlanPriceDetails(plan.id, plan.basePrice);
+                    const isSingleType = plan.planType === "single";
+
+                    return (
+                      <div
+                        key={plan.id}
+                        className={`rounded-2xl border p-5 flex flex-col justify-between transition-all relative ${
+                          isPlanActive
+                            ? isSingleType
+                              ? "bg-cyan-950/15 border-cyan-500/30 hover:border-cyan-500/50"
+                              : "bg-[#111116] border-purple-500/25 hover:border-purple-500/45 shadow-[0_10px_25px_rgba(0,0,0,0.3)]"
+                            : "bg-red-950/10 border-red-500/20 opacity-75 hover:opacity-100"
+                        }`}
+                      >
+                        {/* Top Badges */}
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-3">
+                            <div className="flex items-center gap-1.5">
+                              <span className={`text-[9px] font-mono uppercase px-2 py-0.5 rounded font-black tracking-wider border ${
+                                isSingleType 
+                                  ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/20" 
+                                  : "bg-purple-500/10 text-purple-400 border-purple-500/20"
+                              }`}>
+                                {isSingleType ? "Single Track" : "Annual Plan"}
+                              </span>
+                              {plan.popular && (
+                                <span className="text-[9px] font-mono uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold border border-amber-500/30">
+                                  Most Popular
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Live Active / Inactive Status Indicator */}
+                            <span className={`text-[9px] font-mono font-bold uppercase px-2 py-0.5 rounded-full flex items-center gap-1.5 ${
+                              isPlanActive
+                                ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                                : "bg-red-500/15 text-red-400 border border-red-500/30"
+                            }`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${isPlanActive ? "bg-emerald-400 animate-pulse" : "bg-red-400"}`} />
+                              {isPlanActive ? "Active Live" : "Inactive / Hidden"}
+                            </span>
+                          </div>
+
+                          {/* Plan Name & ID */}
+                          <div className="flex items-start justify-between">
+                            <div>
+                              <h4 className="text-base font-extrabold text-white tracking-tight">{plan.name}</h4>
+                              <p className="text-[10px] text-gray-500 font-mono mt-0.5">ID: {plan.id}</p>
+                            </div>
+                          </div>
+
+                          {/* Price Tag Display */}
+                          <div className="mt-3 p-3 rounded-xl bg-black/40 border border-white/5">
+                            <div className="flex items-baseline gap-2">
+                              {priceDetails.hasOffer ? (
+                                <>
+                                  <span className="text-lg font-black text-white font-mono">
+                                    ₹{priceDetails.finalPrice}
+                                  </span>
+                                  <span className="text-xs text-gray-500 line-through font-mono">
+                                    ₹{priceDetails.basePrice}
+                                  </span>
+                                  <span className="text-[9px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded uppercase font-mono">
+                                    {priceDetails.discountPercent}% OFF
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="text-lg font-black text-white font-mono">
+                                  ₹{plan.basePrice}
+                                </span>
+                              )}
+                              <span className="text-[10px] text-gray-400 font-mono">
+                                /{plan.period || (isSingleType ? "release" : "year")}
+                              </span>
+                            </div>
+                            {plan.description && (
+                              <p className="text-[11px] text-gray-400 mt-1 line-clamp-2 leading-relaxed">
+                                {plan.description}
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Features Summary List */}
+                          <div className="mt-4 space-y-1.5">
+                            <div className="flex items-center justify-between text-[10px] font-mono text-gray-400 uppercase font-bold">
+                              <span>Included Features</span>
+                              <span className="text-purple-400">{plan.features?.length || 0} features</span>
+                            </div>
+                            <div className="space-y-1 max-h-32 overflow-y-auto pr-1">
+                              {(plan.features || []).slice(0, 4).map((f, i) => (
+                                <div key={i} className="text-[10px] text-gray-300 flex items-start gap-1.5 leading-tight">
+                                  <Check className="h-3 w-3 text-emerald-400 shrink-0 mt-0.5" />
+                                  <span className="line-clamp-1">{f}</span>
+                                </div>
+                              ))}
+                              {(plan.features?.length || 0) > 4 && (
+                                <p className="text-[9px] text-gray-500 font-mono italic pl-4">
+                                  + {(plan.features?.length || 0) - 4} more features...
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Plan Card Action Controls */}
+                        <div className="mt-5 pt-4 border-t border-white/10 space-y-2">
+                          {/* One-Click Activate / Inactivate Toggle Button */}
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePlanActive(plan.id)}
+                            className={`w-full py-2 px-3 rounded-xl text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                              isPlanActive
+                                ? "bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                                : "bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40"
+                            }`}
+                          >
+                            {isPlanActive ? (
+                              <>
+                                <EyeOff className="h-3.5 w-3.5" />
+                                Deactivate (Hide from Users)
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="h-3.5 w-3.5" />
+                                Activate (Publish Live to Website)
+                              </>
+                            )}
+                          </button>
+
+                          {/* Edit & Delete Buttons */}
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditPlan(plan)}
+                              className="py-2 px-3 bg-white/5 hover:bg-white/10 text-white border border-white/10 rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                            >
+                              <Edit className="h-3 w-3 text-purple-400" />
+                              Edit & Features
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePlan(plan.id, plan.name)}
+                              className="py-2 px-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="lg:col-span-12 bg-[#0B0B0F]/90 border border-white/10 rounded-2xl p-6 sm:p-8 shadow-[0_15px_30px_rgba(0,0,0,0.4)] space-y-8" id="admin-offers-panel">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/5 pb-6 gap-4">
+                <div>
+                  <h3 className="text-sm font-extrabold text-white tracking-wider uppercase flex items-center gap-2 font-mono">
+                    <Tag className="h-4 w-4 text-purple-400" />
+                    DYNAMIC PROMOTIONAL OFFERS MANAGER
+                  </h3>
+                  <p className="text-xs text-gray-400 mt-1 font-medium leading-relaxed">
+                    Offer custom promotional prices on plans. Base prices remain unchanged, but if configured, the main price gets crossed-out (line-through), and the promotional offer is displayed with a dynamic percentage cut calculation across Wavora Live.
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleClearOffers}
+                    className="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 hover:border-red-500/30 rounded-xl text-[10px] font-extrabold uppercase tracking-widest transition-all cursor-pointer flex items-center gap-1.5"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Reset Normal Prices
+                  </button>
+                </div>
+              </div>
+
+              {/* 3-Plan Cards Row */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {(["basic", "pro", "elite"] as const).map((planId) => {
+                  const baseInfo = BASE_PRICES[planId];
+                  const activeOffer = offers[planId] || { planId, annualOfferPrice: null, oneTimeOfferPrice: null, offerLabel: "" };
+
+                  const annualBase = baseInfo.annual;
+                  const annualNew = activeOffer.annualOfferPrice;
+                  const annualCutPercent = annualNew && annualNew < annualBase ? Math.round(((annualBase - annualNew) / annualBase) * 100) : 0;
+
+                  let displayName = "Pro Artist Plan";
+                  let planColor = "border-purple-500/25 bg-purple-950/10 text-purple-300";
+                  if (planId === "basic") {
+                    displayName = "Basic Plan";
+                    planColor = "border-white/10 bg-neutral-900/30 text-gray-300";
+                  } else if (planId === "elite") {
+                    displayName = "Elite Label Plan";
+                    planColor = "border-cyan-500/20 bg-cyan-950/10 text-cyan-300";
+                  }
+
+                  return (
+                    <div key={planId} className={`rounded-xl border p-5 flex flex-col justify-between space-y-6 ${planColor}`} id={`config-card-${planId}`}>
+                      {/* Header */}
+                      <div>
+                        <span className="text-[9px] font-mono tracking-widest text-gray-500 uppercase font-black block">PLAN TARGET</span>
+                        <h4 className="text-sm font-extrabold text-white uppercase tracking-tight mt-1">{displayName}</h4>
+                      </div>
+
+                      <div className="space-y-4">
+                        {/* Annual Custom Pricing */}
+                        <div className="space-y-1.5 p-3 rounded-lg bg-black/40 border border-white/5">
+                          <div className="flex justify-between items-center">
+                            <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider font-mono">Annual Billing Offer</span>
+                            <span className="text-[10px] text-gray-500 font-mono">Base: ₹{annualBase}/yr</span>
+                          </div>
+                          <div className="flex items-center gap-2 mt-1">
+                            <div className="text-white text-xs font-mono font-bold bg-[#0B0B0F] border border-white/10 px-2 py-1.5 rounded-lg select-none">₹</div>
+                            <input
+                              type="number"
+                              min="1"
+                              max={annualBase - 1}
+                              placeholder="Promo price (e.g. 299)"
+                              value={annualNew !== null && annualNew !== undefined ? annualNew : ""}
+                              onChange={(e) => {
+                                const val = e.target.value === "" ? null : Number(e.target.value);
+                                const updated = {
+                                  ...offers,
+                                  [planId]: { ...activeOffer, annualOfferPrice: val }
+                                };
+                                handleSaveOffers(updated);
+                              }}
+                              className="flex-grow bg-[#050507] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                            />
+                          </div>
+                          {annualCutPercent > 0 ? (
+                            <p className="text-[9px] text-emerald-400 font-bold tracking-wider mt-1 uppercase flex items-center gap-1">
+                              <Percent className="h-3 w-3" /> Resulting Discount: {annualCutPercent}% OFF
+                            </p>
+                          ) : (
+                            <p className="text-[8px] text-gray-500 mt-1">Normal pricing applies. Enter value less than ₹{annualBase} to apply offer cut.</p>
+                          )}
+                        </div>
+
+                        {/* One-Time Setup Custom Pricing */}
+                        <div className="space-y-1.5 p-3 rounded-lg bg-black/40 border border-white/5">
+                          <div className="flex justify-between items-center">
+                            <span className="text-[9px] font-bold text-cyan-400 uppercase tracking-wider font-mono">One-Time Billing Offer</span>
+                            <span className="text-[10px] text-gray-500 font-mono">Base: ₹{baseInfo.oneTime}/release</span>
+                          </div>
+                          <div className="flex items-center gap-2 mt-1">
+                            <div className="text-white text-xs font-mono font-bold bg-[#0B0B0F] border border-white/10 px-2 py-1.5 rounded-lg select-none">₹</div>
+                            <input
+                              type="number"
+                              min="1"
+                              max={baseInfo.oneTime - 1}
+                              placeholder="Promo price (e.g. 19)"
+                              value={activeOffer.oneTimeOfferPrice !== null && activeOffer.oneTimeOfferPrice !== undefined ? activeOffer.oneTimeOfferPrice : ""}
+                              onChange={(e) => {
+                                const val = e.target.value === "" ? null : Number(e.target.value);
+                                const updated = {
+                                  ...offers,
+                                  [planId]: { ...activeOffer, oneTimeOfferPrice: val }
+                                };
+                                handleSaveOffers(updated);
+                              }}
+                              className="flex-grow bg-[#050507] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                            />
+                          </div>
+                          {(activeOffer.oneTimeOfferPrice !== null && activeOffer.oneTimeOfferPrice !== undefined && activeOffer.oneTimeOfferPrice < baseInfo.oneTime) ? (
+                            <p className="text-[9px] text-emerald-400 font-bold tracking-wider mt-1 uppercase flex items-center gap-1">
+                              <Percent className="h-3 w-3" /> Resulting Discount: {Math.round(((baseInfo.oneTime - activeOffer.oneTimeOfferPrice) / baseInfo.oneTime) * 100)}% OFF
+                            </p>
+                          ) : (
+                            <p className="text-[8px] text-gray-500 mt-1">Normal pricing applies. Enter value less than ₹{baseInfo.oneTime} to apply offer cut.</p>
+                          )}
+                        </div>
+
+                        {/* Offer label Tagline */}
+                        <div className="space-y-1">
+                          <label className="text-[9px] font-bold text-gray-500 uppercase tracking-widest font-mono">Promotional Tag Description</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Golden Festival Deal!"
+                            value={activeOffer.offerLabel || ""}
+                            onChange={(e) => {
+                              const updated = {
+                                ...offers,
+                                [planId]: { ...activeOffer, offerLabel: e.target.value }
+                              };
+                              handleSaveOffers(updated);
+                            }}
+                            className="w-full bg-[#050507] border border-white/15 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="pt-2.5 border-t border-white/5 flex items-center justify-between text-[10px] text-gray-500 font-mono">
+                        <span>Instant sync active</span>
+                        <div className="flex h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" title="Configured & active in dashboard" />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Bottom Note guide block */}
+              <div className="p-4 rounded-xl bg-purple-500/5 border border-purple-500/20 text-xs text-purple-300 leading-relaxed flex items-center gap-3">
+                <Sparkles className="h-5 w-5 shrink-0 text-purple-400" />
+                <span>
+                  <strong>System Information:</strong> Changes are published instantly in real-time. Landing plan tables, applicant submission forms, and pricing calculators will immediately process users with these active configurations.
+                </span>
+              </div>
+            </div>
+        )}
+      </div>
+
+      {/* PLAN CREATION & FEATURE-TICKING MODAL */}
+      {planModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+          <div className="bg-[#0B0B0F] border border-white/15 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-[0_25px_60px_rgba(0,0,0,0.8)] overflow-hidden my-auto animate-scaleUp">
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-black/40">
+              <div>
+                <h3 className="text-base font-extrabold text-white uppercase tracking-tight flex items-center gap-2">
+                  <Sliders className="h-4 w-4 text-purple-400" />
+                  {isCreatingPlan ? "Add New Distribution Plan" : `Edit Plan: ${editingPlan?.name}`}
+                </h3>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  Configure plan pricing, plan type, and check/uncheck deliverables.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPlanModalOpen(false)}
+                className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-white/5 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-6 overflow-y-auto flex-1 text-xs">
+              {/* Row 1: Plan Name & Plan Type */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider font-mono">
+                    Plan Name *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Pro Platinum Artist"
+                    value={planForm.name || ""}
+                    onChange={(e) => setPlanForm(prev => ({ ...prev, name: e.target.value }))}
+                    className="w-full bg-[#050507] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500 font-medium"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider font-mono">
+                    Plan Model / Type
+                  </label>
+                  <select
+                    value={planForm.planType || "annual"}
+                    onChange={(e) => {
+                      const newType = e.target.value as "annual" | "single";
+                      setPlanForm(prev => ({
+                        ...prev,
+                        planType: newType,
+                        period: newType === "single" ? "one-time release" : "year",
+                        ctaText: newType === "single" ? "Launch Single Track" : "Apply for Distribution"
+                      }));
+                    }}
+                    className="w-full bg-[#050507] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-purple-500 font-medium"
+                  >
+                    <option value="annual">Annual Subscription (Recurring)</option>
+                    <option value="single">Single Track Release (One-Time)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Row 2: Base Price, Offer Price, Offer Tag */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider font-mono">
+                    Base Price (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 999"
+                    value={planForm.basePrice ?? ""}
+                    onChange={(e) => setPlanForm(prev => ({ ...prev, basePrice: e.target.value === "" ? 0 : Number(e.target.value) }))}
+                    className="w-full bg-[#050507] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider font-mono">
+                    Offer Price (₹) (Optional)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 499 (or leave blank)"
+                    value={planForm.offerPrice !== null && planForm.offerPrice !== undefined ? planForm.offerPrice : ""}
+                    onChange={(e) => setPlanForm(prev => ({ ...prev, offerPrice: e.target.value === "" ? null : Number(e.target.value) }))}
+                    className="w-full bg-[#050507] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider font-mono">
+                    Billing Period Text
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. year, release"
+                    value={planForm.period || ""}
+                    onChange={(e) => setPlanForm(prev => ({ ...prev, period: e.target.value }))}
+                    className="w-full bg-[#050507] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                  />
+                </div>
+              </div>
+
+              {/* Row 3: Description & Options */}
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider font-mono">
+                  Plan Description
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Short summary of this plan..."
+                  value={planForm.description || ""}
+                  onChange={(e) => setPlanForm(prev => ({ ...prev, description: e.target.value }))}
+                  className="w-full bg-[#050507] border border-white/10 rounded-xl p-3 text-xs text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500 leading-relaxed"
+                />
+              </div>
+
+              {/* Active & Popular Checkboxes */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 rounded-xl bg-black/40 border border-white/5">
+                <label className="flex items-center gap-3 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={planForm.isActive !== false}
+                    onChange={(e) => setPlanForm(prev => ({ ...prev, isActive: e.target.checked }))}
+                    className="h-4 w-4 rounded border-white/20 bg-[#050507] text-purple-600 focus:ring-purple-500"
+                  />
+                  <div>
+                    <span className="text-xs font-bold text-white block">Active on Website</span>
+                    <span className="text-[10px] text-gray-500">Uncheck to hide this plan from visitors</span>
+                  </div>
+                </label>
+
+                <label className="flex items-center gap-3 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(planForm.popular)}
+                    onChange={(e) => setPlanForm(prev => ({ ...prev, popular: e.target.checked }))}
+                    className="h-4 w-4 rounded border-white/20 bg-[#050507] text-purple-600 focus:ring-purple-500"
+                  />
+                  <div>
+                    <span className="text-xs font-bold text-white block">"Most Popular" Badge</span>
+                    <span className="text-[10px] text-gray-500">Highlight this plan with a glow badge</span>
+                  </div>
+                </label>
+              </div>
+
+              {/* FEATURE CHECKLIST (TICK/UNTICK DELIVERABLES) */}
+              <div className="space-y-3 pt-2 border-t border-white/10">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <label className="text-[11px] font-extrabold text-white uppercase tracking-wider font-mono flex items-center gap-1.5">
+                      <CheckSquare className="h-4 w-4 text-purple-400" />
+                      Plan Features Checklist ({planForm.features?.length || 0} Enabled)
+                    </label>
+                    <p className="text-[10px] text-gray-400">
+                      Tick/untick features to include or remove them from this plan.
+                    </p>
+                  </div>
+
+                  {/* Feature Search Box */}
+                  <input
+                    type="text"
+                    placeholder="Filter features..."
+                    value={planSearchFeature}
+                    onChange={(e) => setPlanSearchFeature(e.target.value)}
+                    className="bg-[#050507] border border-white/10 rounded-lg px-2.5 py-1 text-[11px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500 w-full sm:w-48"
+                  />
+                </div>
+
+                {/* Checklist Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto p-3 rounded-xl bg-black/40 border border-white/5">
+                  {AVAILABLE_PLAN_FEATURES
+                    .filter(feat => !planSearchFeature || feat.toLowerCase().includes(planSearchFeature.toLowerCase()))
+                    .map((feature, idx) => {
+                      const isChecked = (planForm.features || []).includes(feature);
+                      return (
+                        <div
+                          key={idx}
+                          onClick={() => handleToggleFeatureInPlan(feature)}
+                          className={`p-2.5 rounded-lg border flex items-start gap-2.5 cursor-pointer transition-all ${
+                            isChecked
+                              ? "bg-purple-950/20 border-purple-500/40 text-white"
+                              : "bg-[#050507] border-white/5 text-gray-400 hover:text-gray-200 hover:border-white/15"
+                          }`}
+                        >
+                          <div className="mt-0.5 shrink-0">
+                            {isChecked ? (
+                              <CheckSquare className="h-3.5 w-3.5 text-purple-400" />
+                            ) : (
+                              <Square className="h-3.5 w-3.5 text-gray-600" />
+                            )}
+                          </div>
+                          <span className="text-[11px] leading-tight select-none">
+                            {feature}
+                          </span>
+                        </div>
+                      );
+                    })}
+                </div>
+
+                {/* Add Custom Feature Row */}
+                <div className="flex gap-2 pt-1">
+                  <input
+                    type="text"
+                    placeholder="Type custom feature to add..."
+                    value={customFeatureText}
+                    onChange={(e) => setCustomFeatureText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCustomFeatureToPlan();
+                      }
+                    }}
+                    className="flex-1 bg-[#050507] border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCustomFeatureToPlan}
+                    className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
+                  >
+                    + Add Feature
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* 3-Plan Cards Row */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {(["basic", "pro", "elite"] as const).map((planId) => {
-                const baseInfo = BASE_PRICES[planId];
-                const activeOffer = offers[planId] || { planId, annualOfferPrice: null, monthlyOfferPrice: null, oneTimeOfferPrice: null, offerLabel: "" };
-
-                // Local dynamic calculation variables
-                const annualBase = baseInfo.annual;
-                const monthlyBase = baseInfo.monthly;
-                const annualNew = activeOffer.annualOfferPrice;
-                const monthlyNew = activeOffer.monthlyOfferPrice;
-
-                const annualCutPercent = annualNew && annualNew < annualBase ? Math.round(((annualBase - annualNew) / annualBase) * 100) : 0;
-                const monthlyCutPercent = monthlyNew && monthlyNew < monthlyBase ? Math.round(((monthlyBase - monthlyNew) / monthlyBase) * 100) : 0;
-
-                let displayName = "Pro Artist Plan";
-                let planColor = "border-purple-500/25 bg-purple-950/10 text-purple-300";
-                if (planId === "basic") {
-                  displayName = "Basic Plan";
-                  planColor = "border-white/10 bg-neutral-900/30 text-gray-300";
-                } else if (planId === "elite") {
-                  displayName = "Elite Label Plan";
-                  planColor = "border-cyan-500/20 bg-cyan-950/10 text-cyan-300";
-                }
-
-                return (
-                  <div key={planId} className={`rounded-xl border p-5 flex flex-col justify-between space-y-6 ${planColor}`} id={`config-card-${planId}`}>
-                    {/* Header */}
-                    <div>
-                      <span className="text-[9px] font-mono tracking-widest text-gray-500 uppercase font-black block">PLAN TARGET</span>
-                      <h4 className="text-sm font-extrabold text-white uppercase tracking-tight mt-1">{displayName}</h4>
-                    </div>
-
-                    <div className="space-y-4">
-                      {/* 1. Annual Custom Pricing */}
-                      <div className="space-y-1.5 p-3 rounded-lg bg-black/40 border border-white/5">
-                        <div className="flex justify-between items-center">
-                          <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider font-mono">Annual Billing Offer</span>
-                          <span className="text-[10px] text-gray-500 font-mono">Base: ₹{annualBase}/yr</span>
-                        </div>
-                        <div className="flex items-center gap-2 mt-1">
-                          <div className="text-white text-xs font-mono font-bold bg-[#0B0B0F] border border-white/10 px-2 py-1.5 rounded-lg select-none">₹</div>
-                          <input
-                            type="number"
-                            min="1"
-                            max={annualBase - 1}
-                            placeholder="Promo price (e.g. 299)"
-                            value={annualNew !== null && annualNew !== undefined ? annualNew : ""}
-                            onChange={(e) => {
-                              const val = e.target.value === "" ? null : Number(e.target.value);
-                              const updated = {
-                                ...offers,
-                                [planId]: { ...activeOffer, annualOfferPrice: val }
-                              };
-                              handleSaveOffers(updated);
-                            }}
-                            className="flex-grow bg-[#050507] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500"
-                          />
-                        </div>
-                        {annualCutPercent > 0 ? (
-                          <p className="text-[9px] text-emerald-400 font-bold tracking-wider mt-1 uppercase flex items-center gap-1">
-                            <Percent className="h-3 w-3" /> Resulting Discount: {annualCutPercent}% OFF
-                          </p>
-                        ) : (
-                          <p className="text-[8px] text-gray-500 mt-1">Normal pricing applies. Enter value less than ₹{annualBase} to apply offer cut.</p>
-                        )}
-                      </div>
-
-                      {/* 2. Monthly Custom Pricing */}
-                      <div className="space-y-1.5 p-3 rounded-lg bg-black/40 border border-white/5">
-                        <div className="flex justify-between items-center">
-                          <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider font-mono">Monthly Billing Offer</span>
-                          <span className="text-[10px] text-gray-500 font-mono">Base: ₹{monthlyBase}/mo</span>
-                        </div>
-                        <div className="flex items-center gap-2 mt-1">
-                          <div className="text-white text-xs font-mono font-bold bg-[#0B0B0F] border border-white/10 px-2 py-1.5 rounded-lg select-none">₹</div>
-                          <input
-                            type="number"
-                            min="1"
-                            max={monthlyBase - 1}
-                            placeholder="Promo price (e.g. 39)"
-                            value={monthlyNew !== null && monthlyNew !== undefined ? monthlyNew : ""}
-                            onChange={(e) => {
-                              const val = e.target.value === "" ? null : Number(e.target.value);
-                              const updated = {
-                                ...offers,
-                                [planId]: { ...activeOffer, monthlyOfferPrice: val }
-                              };
-                              handleSaveOffers(updated);
-                            }}
-                            className="flex-grow bg-[#050507] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500"
-                          />
-                        </div>
-                        {monthlyCutPercent > 0 ? (
-                          <p className="text-[9px] text-emerald-400 font-bold tracking-wider mt-1 uppercase flex items-center gap-1">
-                            <Percent className="h-3 w-3" /> Resulting Discount: {monthlyCutPercent}% OFF
-                          </p>
-                        ) : (
-                          <p className="text-[8px] text-gray-500 mt-1">Normal pricing applies. Enter value less than ₹{monthlyBase} to apply offer cut.</p>
-                        )}
-                      </div>
-
-                      {/* 3. One-Time Setup Custom Pricing */}
-                      <div className="space-y-1.5 p-3 rounded-lg bg-black/40 border border-white/5">
-                        <div className="flex justify-between items-center">
-                          <span className="text-[9px] font-bold text-cyan-400 uppercase tracking-wider font-mono">One-Time Billing Offer</span>
-                          <span className="text-[10px] text-gray-500 font-mono">Base: ₹{baseInfo.oneTime}/release</span>
-                        </div>
-                        <div className="flex items-center gap-2 mt-1">
-                          <div className="text-white text-xs font-mono font-bold bg-[#0B0B0F] border border-white/10 px-2 py-1.5 rounded-lg select-none">₹</div>
-                          <input
-                            type="number"
-                            min="1"
-                            max={baseInfo.oneTime - 1}
-                            placeholder="Promo price (e.g. 19)"
-                            value={activeOffer.oneTimeOfferPrice !== null && activeOffer.oneTimeOfferPrice !== undefined ? activeOffer.oneTimeOfferPrice : ""}
-                            onChange={(e) => {
-                              const val = e.target.value === "" ? null : Number(e.target.value);
-                              const updated = {
-                                ...offers,
-                                [planId]: { ...activeOffer, oneTimeOfferPrice: val }
-                              };
-                              handleSaveOffers(updated);
-                            }}
-                            className="flex-grow bg-[#050507] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-                          />
-                        </div>
-                        {(activeOffer.oneTimeOfferPrice !== null && activeOffer.oneTimeOfferPrice !== undefined && activeOffer.oneTimeOfferPrice < baseInfo.oneTime) ? (
-                          <p className="text-[9px] text-emerald-400 font-bold tracking-wider mt-1 uppercase flex items-center gap-1">
-                            <Percent className="h-3 w-3" /> Resulting Discount: {Math.round(((baseInfo.oneTime - activeOffer.oneTimeOfferPrice) / baseInfo.oneTime) * 100)}% OFF
-                          </p>
-                        ) : (
-                          <p className="text-[8px] text-gray-500 mt-1">Normal pricing applies. Enter value less than ₹{baseInfo.oneTime} to apply offer cut.</p>
-                        )}
-                      </div>
-
-                      {/* 4. Offer label Tagline */}
-                      <div className="space-y-1">
-                        <label className="text-[9px] font-bold text-gray-500 uppercase tracking-widest font-mono">Promotional Tag Description</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Golden Festival Deal!"
-                          value={activeOffer.offerLabel || ""}
-                          onChange={(e) => {
-                            const updated = {
-                              ...offers,
-                              [planId]: { ...activeOffer, offerLabel: e.target.value }
-                            };
-                            handleSaveOffers(updated);
-                          }}
-                          className="w-full bg-[#050507] border border-white/15 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="pt-2.5 border-t border-white/5 flex items-center justify-between text-[10px] text-gray-500 font-mono">
-                      <span>Instant sync active</span>
-                      <div className="flex h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" title="Configured & active in dashboard" />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Bottom Note guide block */}
-            <div className="p-4 rounded-xl bg-purple-500/5 border border-purple-500/20 text-xs text-purple-300 leading-relaxed flex items-center gap-3">
-              <Sparkles className="h-5 w-5 shrink-0 text-purple-400" />
-              <span>
-                <strong>System Information:</strong> Changes are published instantly in real-time. Landing plan tables, applicant submission forms, and cash register logs will immediately process users with these discounted pricing structures. Users will see the permanent pricing struck out with the new rate displayed in active glowing white tags with percent cut calculations.
-              </span>
+            {/* Modal Footer */}
+            <div className="px-6 py-4 border-t border-white/10 flex items-center justify-end gap-3 bg-black/40">
+              <button
+                type="button"
+                onClick={() => setPlanModalOpen(false)}
+                className="px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white rounded-xl text-xs font-bold transition-all cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSavePlanForm}
+                className="px-5 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(168,85,247,0.3)] cursor-pointer"
+              >
+                {isCreatingPlan ? "Create & Publish Plan" : "Save Plan Changes"}
+              </button>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Footer */}
       <footer className="py-5 px-6 border-t border-white/5 text-center text-[10px] text-gray-500 font-mono flex flex-col sm:flex-row items-center justify-between gap-4 z-10 bg-[#070709]">

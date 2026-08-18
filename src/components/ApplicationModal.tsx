@@ -11,14 +11,15 @@ import {
 } from "lucide-react";
 import Logo from "./Logo";
 import { supabase } from "../lib/supabase";
-import { getPlanPriceDetails } from "../lib/pricing";
+import { getPlanPriceDetails, getStoredPlans } from "../lib/pricing";
+import { PricingPlan } from "../types";
 
 interface ApplicationModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialPlanId?: string;
   initialIsAnnual?: boolean;
-  initialPricingMode?: "annual" | "monthly" | "single";
+  initialPricingMode?: "annual" | "single";
 }
 
 export default function ApplicationModal({ 
@@ -29,10 +30,11 @@ export default function ApplicationModal({
   initialPricingMode
 }: ApplicationModalProps) {
   const [currentStep, setCurrentStep] = useState(1);
-  const [isAnnual, setIsAnnual] = useState(initialIsAnnual);
-  const [pricingMode, setPricingMode] = useState<"annual" | "monthly" | "single">(
-    initialPricingMode || (initialIsAnnual ? "annual" : "monthly")
+  const [isAnnual, setIsAnnual] = useState(true);
+  const [pricingMode, setPricingMode] = useState<"annual" | "single">(
+    initialPricingMode || "annual"
   );
+  const [allPlans, setAllPlans] = useState<PricingPlan[]>(() => getStoredPlans());
   const [formData, setFormData] = useState({
     plan: initialPlanId,
     email: "",
@@ -63,10 +65,11 @@ export default function ApplicationModal({
   // Sync plan if initialPlanId or initialIsAnnual changes when modal opens
   useEffect(() => {
     if (isOpen) {
+      setAllPlans(getStoredPlans());
       let activePlan = initialPlanId || "pro";
-      let activeMode: "annual" | "monthly" | "single" = initialPricingMode || (initialIsAnnual ? "annual" : "monthly");
+      let activeMode: "annual" | "single" = initialPricingMode || "annual";
 
-      if (activePlan.endsWith("_single")) {
+      if (activePlan.endsWith("_single") || activePlan.startsWith("single-")) {
         activeMode = "single";
         activePlan = activePlan.replace("_single", "");
       } else if (activePlan === "single") {
@@ -76,7 +79,7 @@ export default function ApplicationModal({
 
       setFormData(prev => ({ ...prev, plan: activePlan }));
       setPricingMode(activeMode);
-      setIsAnnual(activeMode === "annual");
+      setIsAnnual(true);
       setCurrentStep(1);
       setReceiptFile(null);
       setReceiptPreview(null);
@@ -488,39 +491,16 @@ export default function ApplicationModal({
     }, 2500);
   };
 
-  const getModalPriceDetails = (planId: string, mode: "annual" | "monthly" | "single") => {
-    if (mode === "single") {
-      const prices: Record<string, number> = { basic: 19, pro: 39, elite: 79 };
-      const price = prices[planId] || 39;
-      return {
-        basePrice: price,
-        finalPrice: price,
-        hasOffer: false,
-        discountPercent: 0,
-        offerLabel: "",
-        period: "one-time release"
-      };
-    } else {
-      return getPlanPriceDetails(planId, mode === "annual");
-    }
+  const getModalPriceDetails = (planId: string, mode: "annual" | "single") => {
+    return getPlanPriceDetails(planId, mode === "annual", mode === "single");
   };
 
   const selectPlanDetails = () => {
+    const isSingle = pricingMode === "single";
     const details = getModalPriceDetails(formData.plan, pricingMode);
-    let name = "Pro Artist Plan";
-    if (pricingMode === "single") {
-      switch (formData.plan) {
-        case "basic": name = "Basic Single"; break;
-        case "pro": name = "Pro Single"; break;
-        case "elite": name = "Elite Single"; break;
-      }
-    } else {
-      switch (formData.plan) {
-        case "basic": name = "Basic Plan"; break;
-        case "elite": name = "Elite Label Plan"; break;
-        case "pro": name = "Pro Artist Plan"; break;
-      }
-    }
+    const matchedPlan = allPlans.find(p => p.id === formData.plan || (isSingle && p.id === `single-${formData.plan}`));
+    const name = matchedPlan ? matchedPlan.name : (formData.plan === "elite" ? "Elite Label Plan" : (formData.plan === "basic" ? "Basic Plan" : "Pro Artist Plan"));
+
     return { 
       name, 
       price: `₹${details.finalPrice}`, 
@@ -640,30 +620,18 @@ export default function ApplicationModal({
                         <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1">
                           Select Distribution tier
                         </label>
-                        <div className="flex p-0.5 bg-white/5 border border-white/10 rounded-lg self-start sm:self-auto gap-0.5 overflow-x-auto select-none">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPricingMode("monthly");
-                              setIsAnnual(false);
-                            }}
-                            className={`py-1 px-2.5 rounded-md text-[10px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-                              pricingMode === "monthly" ? "bg-white text-black shadow-sm" : "text-gray-400 hover:text-white hover:bg-white/5"
-                            }`}
-                          >
-                            Monthly
-                          </button>
+                        <div className="flex p-0.5 bg-white/5 border border-white/10 rounded-lg self-start sm:self-auto gap-0.5 select-none">
                           <button
                             type="button"
                             onClick={() => {
                               setPricingMode("annual");
                               setIsAnnual(true);
                             }}
-                            className={`py-1 px-2.5 rounded-md text-[10px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                            className={`py-1 px-3 rounded-md text-[10px] font-bold transition-all cursor-pointer whitespace-nowrap ${
                               pricingMode === "annual" ? "bg-white text-black shadow-sm" : "text-gray-400 hover:text-white hover:bg-white/5"
                             }`}
                           >
-                            Annual
+                            Annual Subscription
                           </button>
                           <button
                             type="button"
@@ -671,7 +639,7 @@ export default function ApplicationModal({
                               setPricingMode("single");
                               setIsAnnual(false);
                             }}
-                            className={`py-1 px-2.5 rounded-md text-[10px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                            className={`py-1 px-3 rounded-md text-[10px] font-bold transition-all cursor-pointer whitespace-nowrap ${
                               pricingMode === "single" ? "bg-white text-black shadow-sm" : "text-gray-400 hover:text-white hover:bg-white/5"
                             }`}
                           >
@@ -680,64 +648,61 @@ export default function ApplicationModal({
                         </div>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                        {[
-                          { 
-                            id: "basic", 
-                            title: pricingMode === "single" ? "Basic Single" : "Basic", 
-                            features: pricingMode === "single" ? "150+ stores, 80% royalty" : "150 stores, 80% royalty" 
-                          },
-                          { 
-                            id: "pro", 
-                            title: pricingMode === "single" ? "Pro Single" : "Pro Artist", 
-                            features: pricingMode === "single" ? "150+ stores, 90% royalty" : "150 stores, 90% royalty" 
-                          },
-                          { 
-                            id: "elite", 
-                            title: pricingMode === "single" ? "Elite Single" : "Elite Label", 
-                            features: pricingMode === "single" ? "150+ stores, 100% royalty" : "150+ stores, 100% royalty" 
-                          }
-                        ].map((plan) => {
-                          const priceDetails = getModalPriceDetails(plan.id, pricingMode);
-                          return (
-                            <div
-                              key={plan.id}
-                              onClick={() => setFormData(prev => ({ ...prev, plan: plan.id }))}
-                              className={`p-4 rounded-xl border cursor-pointer flex flex-col justify-between transition-all duration-300 ${
-                                formData.plan === plan.id
-                                  ? "border-purple-500 bg-purple-500/10 shadow-[0_0_15px_rgba(139,92,200,0.15)] ring-1 ring-purple-500"
-                                  : "border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/10"
-                              }`}
-                            >
-                              <div className="flex justify-between items-start col-span-3">
-                                <h4 className="text-xs font-bold text-white uppercase">{plan.title}</h4>
-                                <div className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
-                                  formData.plan === plan.id ? "border-purple-400 bg-[#0B0B0F]" : "border-white/20"
-                                }`}>
-                                  {formData.plan === plan.id && <div className="w-1.5 h-1.5 rounded-full bg-purple-400" />}
+                        {allPlans
+                          .filter(plan => plan.isActive !== false)
+                          .filter(plan => {
+                            if (pricingMode === "single") {
+                              return plan.planType === "single" || plan.id.startsWith("single-");
+                            }
+                            return plan.planType === "annual" || !plan.id.startsWith("single-");
+                          })
+                          .map((plan) => {
+                            const planIdClean = plan.id.replace("single-", "");
+                            const priceDetails = getModalPriceDetails(plan.id, pricingMode);
+                            const isSelected = formData.plan === plan.id || formData.plan === planIdClean;
+                            
+                            return (
+                              <div
+                                key={plan.id}
+                                onClick={() => setFormData(prev => ({ ...prev, plan: planIdClean }))}
+                                className={`p-4 rounded-xl border cursor-pointer flex flex-col justify-between transition-all duration-300 ${
+                                  isSelected
+                                    ? "border-purple-500 bg-purple-500/10 shadow-[0_0_15px_rgba(139,92,200,0.15)] ring-1 ring-purple-500"
+                                    : "border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/10"
+                                }`}
+                              >
+                                <div className="flex justify-between items-start col-span-3">
+                                  <h4 className="text-xs font-bold text-white uppercase">{plan.name}</h4>
+                                  <div className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
+                                    isSelected ? "border-purple-400 bg-[#0B0B0F]" : "border-white/20"
+                                  }`}>
+                                    {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-purple-400" />}
+                                  </div>
                                 </div>
-                              </div>
-                              <div className="mt-2.5">
-                                <div className="flex items-baseline gap-1 flex-wrap">
-                                  {priceDetails.hasOffer ? (
-                                    <>
-                                      <span className="text-xs font-mono font-bold text-gray-500 line-through">₹{priceDetails.basePrice}</span>
-                                      <span className="text-base font-mono font-bold text-white">₹{priceDetails.finalPrice}</span>
-                                    </>
-                                  ) : (
-                                    <span className="text-base font-mono font-bold text-white">₹{priceDetails.basePrice}</span>
+                                <div className="mt-2.5">
+                                  <div className="flex items-baseline gap-1 flex-wrap">
+                                    {priceDetails.hasOffer ? (
+                                      <>
+                                        <span className="text-xs font-mono font-bold text-gray-500 line-through">₹{priceDetails.basePrice}</span>
+                                        <span className="text-base font-mono font-bold text-white">₹{priceDetails.finalPrice}</span>
+                                      </>
+                                    ) : (
+                                      <span className="text-base font-mono font-bold text-white">₹{priceDetails.basePrice}</span>
+                                    )}
+                                    <span className="text-[10px] text-gray-500 font-medium font-sans">/ {priceDetails.period}</span>
+                                  </div>
+                                  {priceDetails.hasOffer && (
+                                    <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-red-400/15 text-red-400 border border-red-400/20">
+                                      {priceDetails.discountPercent}% OFF
+                                    </span>
                                   )}
-                                  <span className="text-[10px] text-gray-500 font-medium font-sans">/ {pricingMode === "single" ? "one-time" : (pricingMode === "annual" ? "yr" : "mo")}</span>
-                                </div>
-                                {priceDetails.hasOffer && (
-                                  <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-red-400/15 text-red-400 border border-red-400/20">
-                                    {priceDetails.discountPercent}% OFF
+                                  <span className="text-[9px] text-gray-500 block leading-tight mt-1.5 line-clamp-2">
+                                    {plan.features.slice(0, 2).join(", ")}
                                   </span>
-                                )}
-                                <span className="text-[9px] text-gray-500 block leading-tight mt-1.5">{plan.features}</span>
+                                </div>
                               </div>
-                            </div>
-                          );
-                        })}
+                            );
+                          })}
                       </div>
                     </div>
 
