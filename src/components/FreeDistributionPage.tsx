@@ -165,7 +165,7 @@ export default function FreeDistributionPage({ onBackToMain }: FreeDistributionP
             <div className="flex flex-col items-center text-center space-y-4">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-black uppercase tracking-widest shadow-sm">
                 <Sparkles className="h-3 w-3" />
-                Selective Free Program
+                Apply For Free
               </div>
               <div>
                 <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight uppercase">Apply for <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">Free Distribution</span></h1>
@@ -182,7 +182,7 @@ export default function FreeDistributionPage({ onBackToMain }: FreeDistributionP
                   className="space-y-6"
                 >
                   <p className="text-xs text-gray-400 leading-relaxed font-normal text-center max-w-xl mx-auto">
-                    We offer free global distribution for ambitious acts. Please note that **applications are reviewed selectively**. Our curators evaluate your digital footprint, consistency, and sound identity before onboarding.
+                    We offer free global distribution for every artist. Get your tracks onto Spotify, Apple Music, and 150+ streaming platforms worldwide with 0 upfront costs.
                   </p>
 
                   <form onSubmit={handleSubmit} className="space-y-5 bg-[#050507] p-6 rounded-2xl border border-white/5">
@@ -378,11 +378,11 @@ export default function FreeDistributionPage({ onBackToMain }: FreeDistributionP
 
                   <div className="space-y-3">
                     <h3 className="text-2xl md:text-3xl font-extrabold text-white">Application Received!</h3>
-                    <p className="text-xs md:text-sm text-emerald-400 uppercase font-black tracking-widest">Currently Under Review</p>
+                    <p className="text-xs md:text-sm text-emerald-400 uppercase font-black tracking-widest">Onboarding in progress</p>
                   </div>
 
                   <p className="text-sm md:text-base text-gray-300 leading-relaxed max-w-md">
-                    Thank you. We will evaluate your profile and get back to you with an approval or rejection within 24-48 hours via email or WhatsApp.
+                    Thank you! We have received your registration details. Our support team will get in touch with your workspace credentials within 24 hours via email or WhatsApp.
                   </p>
 
                   <div className="pt-6">

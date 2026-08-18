@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { Menu, X, Music, Disc, Globe, Sparkles } from "lucide-react";
+import { Menu, X, Music, Disc, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import Logo from "./Logo";
 
@@ -38,7 +38,6 @@ export default function Navbar() {
     { name: "About", href: "#about", hash: "about", icon: Disc, external: false },
     { name: "Distribution & Pricing", href: "#pricing", hash: "pricing", icon: Music, external: false },
     { name: "Free Distribution", href: "#free", action: "free-modal", icon: Sparkles, external: false },
-    { name: "Smart Links", href: "https://home.wavora.live", hash: "", icon: Globe, external: true },
     { name: "Mastering", href: "https://master.wavora.live", hash: "", icon: Sparkles, external: true },
   ];
 

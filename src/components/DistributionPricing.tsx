@@ -357,11 +357,11 @@ export default function DistributionPricing() {
             <div className="space-y-4 flex-1">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-black uppercase tracking-widest shadow-sm">
                 <Sparkles className="h-3 w-3" />
-                Selective Free Program
+                Apply For Free
               </div>
               <h3 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Got potential? Distribute <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">for free.</span></h3>
               <p className="text-sm text-gray-400 leading-relaxed max-w-2xl">
-                We believe in investing in ambitious upcoming artists. Wavora allows highly selective free music distribution—giving you 70% royalties and a 7-day release turnaround.
+                We believe in empowering all upcoming artists. Wavora provides free music distribution—giving you 70% royalties and a 7-day release turnaround.
               </p>
               
               <div className="flex flex-wrap gap-4 pt-2">
@@ -393,12 +393,12 @@ export default function DistributionPricing() {
                 className="w-full md:w-auto px-6 py-4 bg-emerald-500 hover:bg-emerald-400 text-[#070709] rounded-2xl text-xs font-black uppercase tracking-wider transition-all duration-300 relative overflow-hidden group/btn shadow-[0_4px_20px_rgba(16,185,129,0.3)] cursor-pointer"
               >
                 <span className="relative z-10 flex items-center justify-center gap-2">
-                  Apply for Free Tier
+                  Apply for Free
                   <Sparkles className="h-4 w-4" />
                 </span>
               </button>
               <p className="text-[10px] text-center text-gray-500 mt-3 font-medium uppercase tracking-widest leading-relaxed">
-                Subject to Curation verification
+                Open to all artists worldwide
               </p>
             </div>
           </div>

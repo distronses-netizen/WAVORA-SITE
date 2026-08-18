@@ -697,7 +697,7 @@ export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }:
 
   return (
     <div className="min-h-screen bg-[#07070A] text-white pt-24 pb-20 px-4 sm:px-6 lg:px-8 font-sans">
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
         
         {/* Dynamic header stage */}
         <div className="flex flex-col sm:flex-row items-center justify-between border-b border-white/10 pb-6 mb-8 gap-4">
@@ -885,7 +885,7 @@ export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }:
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                 
                 {/* Form Elements columns (7 spans) */}
-                <div className="lg:col-span-8 space-y-6">
+                <div className="lg:col-span-12 space-y-6">
                   <div className="bg-[#0c0c12] border border-white/10 rounded-2xl p-6 sm:p-8 space-y-6 shadow-2xl relative overflow-hidden">
                     
                     <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/5 blur-3xl pointer-events-none rounded-full" />
@@ -1816,11 +1816,10 @@ export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }:
                   </div>
                 </div>
 
-                {/* TAILORED WORKFLOW DIRECTORY (5 spans) */}
-                <div className="lg:col-span-4 space-y-6">
-                  
+                {/* TAILORED WORKFLOW DIRECTORY (Centered summary) */}
+                <div className="lg:col-span-12 space-y-6">
                   {/* Pricing transparency card */}
-                  <div className="bg-[#0c0c12] border border-white/10 rounded-2xl p-5 shadow-xl space-y-4">
+                  <div className="bg-[#0c0c12] border border-white/10 rounded-2xl p-6 shadow-xl space-y-4 max-w-xl mx-auto">
                     <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest font-mono block">Order Summary</span>
                     <div className="space-y-2 font-mono">
                       <div className="flex justify-between text-xs text-gray-400">
@@ -1842,7 +1841,6 @@ export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }:
                       </div>
                     </div>
                   </div>
-
                 </div>
 
               </div>

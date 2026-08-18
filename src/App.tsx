@@ -11,30 +11,10 @@ import DistributionPricing from "./components/DistributionPricing";
 import Footer from "./components/Footer";
 import ApplicationModal from "./components/ApplicationModal";
 import AdminPanel from "./components/AdminPanel";
-import SmartLinkCreator from "./components/SmartLinkCreator";
-import SmartLinkViewer from "./components/SmartLinkViewer";
 import SingleTrackDistributor from "./components/SingleTrackDistributor";
 import { syncOffersFromSupabase } from "./lib/pricing";
 
 import FreeDistributionPage from "./components/FreeDistributionPage";
-
-// Helper to extract and clean smart link ID from pathname or hash
-const getCleanedSmartLinkId = (pathStr: string, hashStr: string): string => {
-  let raw = "";
-  if (pathStr.startsWith("/s/")) {
-    raw = pathStr.substring(3);
-  } else if (hashStr.startsWith("#/s/")) {
-    raw = hashStr.substring(4);
-  } else if (hashStr.startsWith("#s/")) {
-    raw = hashStr.substring(3);
-  }
-  
-  if (!raw) return "";
-  
-  // Clean: discard query params & extra hashes, strip trailing slashes, and lowercase
-  const withoutQuery = raw.split("?")[0].split("#")[0];
-  return withoutQuery.replace(/\/+$/, "").trim().toLowerCase();
-};
 
 export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
@@ -42,29 +22,44 @@ export default function App() {
   const [isAnnualPlan, setIsAnnualPlan] = useState(true);
   const [selectedSingleTrackPlan, setSelectedSingleTrackPlan] = useState<"basic" | "pro" | "elite">("pro");
 
-  // Client-side Router State (Instant synchronous resolution on initial mount)
-  const [currentRoute, setCurrentRoute] = useState<"home" | "admin" | "view-smart-link" | "single-track-distribute" | "free-distribution">(() => {
-    const path = window.location.pathname;
-    const hash = window.location.hash;
-    
-    if (path === "/admin" || path.startsWith("/admin") || hash === "#admin" || hash === "#/admin") {
+  // Route resolver helper supporting paths, hashes (#/free, #free), and query params (?page=free)
+  const resolveRoute = (): "home" | "admin" | "single-track-distribute" | "free-distribution" => {
+    const path = window.location.pathname.toLowerCase();
+    const hash = window.location.hash.toLowerCase();
+    const search = new URLSearchParams(window.location.search);
+    const pageParam = (search.get("page") || search.get("form") || search.get("view") || "").toLowerCase();
+
+    if (path === "/admin" || path.startsWith("/admin") || hash === "#admin" || hash === "#/admin" || pageParam === "admin") {
       return "admin";
     }
-    if (path === "/distribute-single" || hash === "#distribute-single") {
+    if (
+      path === "/distribute-single" || 
+      path === "/single" || 
+      hash === "#distribute-single" || 
+      hash === "#/distribute-single" || 
+      hash === "#single" || 
+      pageParam === "distribute-single" || 
+      pageParam === "single"
+    ) {
       return "single-track-distribute";
     }
-    if (path === "/free" || path === "/free-distribution" || hash === "#free" || hash === "#free-distribution") {
+    if (
+      path === "/free" || 
+      path === "/free-distribution" || 
+      hash === "#free" || 
+      hash === "#/free" || 
+      hash === "#free-distribution" || 
+      hash === "#/free-distribution" || 
+      pageParam === "free" || 
+      pageParam === "free-distribution"
+    ) {
       return "free-distribution";
     }
-    if (path.startsWith("/s/") || hash.startsWith("#/s/") || hash.startsWith("#s/")) {
-      return "view-smart-link";
-    }
     return "home";
-  });
+  };
 
-  const [activeSmartLinkId, setActiveSmartLinkId] = useState<string>(() => {
-    return getCleanedSmartLinkId(window.location.pathname, window.location.hash);
-  });
+  // Client-side Router State (Instant synchronous resolution on initial mount)
+  const [currentRoute, setCurrentRoute] = useState<"home" | "admin" | "single-track-distribute" | "free-distribution">(resolveRoute);
 
   // Sync promotional pricing offers from Supabase database globally on launch
   useEffect(() => {
@@ -74,19 +69,7 @@ export default function App() {
   // Sync state transitions on window popstate/hashchange
   useEffect(() => {
     const handlePopState = () => {
-      const path = window.location.pathname;
-      const hash = window.location.hash;
-      if (path === "/admin" || path.startsWith("/admin") || hash === "#admin" || hash === "#/admin") {
-        setCurrentRoute("admin");
-      } else if (path === "/free" || path === "/free-distribution" || hash === "#free" || hash === "#free-distribution") {
-        setCurrentRoute("free-distribution");
-      } else if (path.startsWith("/s/") || hash.startsWith("#/s/") || hash.startsWith("#s/")) {
-        const id = getCleanedSmartLinkId(path, hash);
-        setActiveSmartLinkId(id);
-        setCurrentRoute("view-smart-link");
-      } else {
-        setCurrentRoute("home");
-      }
+      setCurrentRoute(resolveRoute());
     };
     window.addEventListener("popstate", handlePopState);
     window.addEventListener("hashchange", handlePopState);
@@ -174,7 +157,7 @@ export default function App() {
     };
   }, []);
 
-  const navigateTo = (route: "home" | "admin" | "view-smart-link" | "single-track-distribute" | "free-distribution", smartLinkId?: string) => {
+  const navigateTo = (route: "home" | "admin" | "single-track-distribute" | "free-distribution") => {
     setCurrentRoute(route);
     let newPath = "/";
     if (route === "admin") {
@@ -183,9 +166,6 @@ export default function App() {
       newPath = "/distribute-single";
     } else if (route === "free-distribution") {
       newPath = "/free";
-    } else if (route === "view-smart-link" && smartLinkId) {
-      newPath = `/s/${smartLinkId}`;
-      setActiveSmartLinkId(smartLinkId);
     }
     window.history.pushState({}, "", newPath);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -193,10 +173,6 @@ export default function App() {
 
   if (currentRoute === "admin") {
     return <AdminPanel onBackToMain={() => navigateTo("home")} />;
-  }
-
-  if (currentRoute === "view-smart-link" && activeSmartLinkId) {
-    return <SmartLinkViewer id={activeSmartLinkId} onBackToMain={() => navigateTo("home")} />;
   }
 
   if (currentRoute === "free-distribution") {

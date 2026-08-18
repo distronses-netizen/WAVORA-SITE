@@ -37,7 +37,6 @@ export default function Footer() {
     {
       title: "Artist Resources",
       links: [
-        { label: "Smart Link Creator", href: "#DASHBOARD_LINK_PLACEHOLDER" },
         { label: "Royalties Forecast", href: "#DASHBOARD_LINK_PLACEHOLDER" }
       ]
     },

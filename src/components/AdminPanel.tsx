@@ -318,7 +318,7 @@ const MOCK_SEED_FREE_APPLICATIONS = [
     youtubeChannel: "youtube.com/@sarah_thomas",
     instagramId: "@sarah.thomas.music",
     spotifyId: "",
-    whyFree: "Looking for premium release workflow but on a budget. Ready to partner with a selective distro platform.",
+    whyFree: "Looking for premium release workflow with zero upfront costs. Ready to distribute globally.",
     status: "approved",
     created_at: new Date(Date.now() - 25 * 3600 * 1000).toISOString()
   }
@@ -359,7 +359,7 @@ export default function AdminPanel({ onBackToMain }: AdminPanelProps) {
   const [activeTab, setActiveTab] = useState<"submissions" | "offers" | "free-submissions" | "single-releases">("submissions");
   const [offers, setOffers] = useState(() => getStoredOffers());
 
-  // Free Selective Applications State
+  // Free Tier Applications State
   const [freeApplications, setFreeApplications] = useState<any[]>([]);
   const [selectedFreeApp, setSelectedFreeApp] = useState<any | null>(null);
   const [searchFreeQuery, setSearchFreeQuery] = useState("");
@@ -2071,7 +2071,7 @@ ${single.lyrics || 'No associated lyrics provided.'}
 
                     {/* Why free question essay */}
                     <div className="space-y-1 bg-[#050507] p-3.5 rounded-xl border border-white/5 min-h-[105px]">
-                      <span className="text-[8.5px] font-bold text-gray-500 uppercase tracking-wider block font-mono">Why do they want selective free tier?</span>
+                      <span className="text-[8.5px] font-bold text-gray-500 uppercase tracking-wider block font-mono">Why do they want free distribution tier?</span>
                       <p className="text-xs text-gray-300 leading-relaxed font-normal whitespace-pre-wrap italic">
                         "{selectedFreeApp.whyFree || "No special explanation was provided by the applicant."}"
                       </p>
