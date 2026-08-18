@@ -7,7 +7,7 @@ import React, { useState, useEffect } from "react";
 import { 
   ShieldCheck, Search, Users, CheckCircle2, XCircle, Clock, TrendingUp, 
   LogOut, ArrowLeft, Mail, Phone, User, Calendar, CreditCard, Filter, 
-  Check, X, Trash2, ArrowUpDown, Sparkles, RefreshCw, Send, ShieldAlert,
+  Check, X, Trash2, ArrowUpDown, ArrowUp, ArrowDown, GripVertical, Sparkles, RefreshCw, Send, ShieldAlert,
   ExternalLink, Tag, Edit, Percent, AlertCircle, Music, Layers, Download, Image, Copy, Instagram,
   Plus, CheckSquare, Square, Eye, EyeOff, Sliders, ToggleLeft, ToggleRight, Maximize2, Minimize2
 } from "lucide-react";
@@ -1158,6 +1158,21 @@ ${single.lyrics || 'No associated lyrics provided.'}
         features: [...current, feature]
       }));
     }
+  };
+
+  const handleMoveFeatureInSequence = (index: number, direction: "up" | "down", e: React.MouseEvent) => {
+    e.stopPropagation();
+    const currentFeatures = [...(planForm.features || [])];
+    if (direction === "up" && index > 0) {
+      const temp = currentFeatures[index];
+      currentFeatures[index] = currentFeatures[index - 1];
+      currentFeatures[index - 1] = temp;
+    } else if (direction === "down" && index < currentFeatures.length - 1) {
+      const temp = currentFeatures[index];
+      currentFeatures[index] = currentFeatures[index + 1];
+      currentFeatures[index + 1] = temp;
+    }
+    setPlanForm(prev => ({ ...prev, features: currentFeatures }));
   };
 
   const handleAddNewChecklistItem = () => {
@@ -3415,13 +3430,85 @@ ${single.lyrics || 'No associated lyrics provided.'}
                 </label>
               </div>
 
+              {/* FEATURE SEQUENCE ORDER RE-ORDERING SECTION */}
+              {planForm.features && planForm.features.length > 0 && (
+                <div className="space-y-2 p-3.5 rounded-xl bg-purple-950/25 border border-purple-500/30">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] font-black text-purple-300 uppercase tracking-wider font-mono flex items-center gap-1.5">
+                        <ArrowUpDown className="h-4 w-4 text-purple-400" />
+                        Feature Display Sequence / Order ({planForm.features.length} Items)
+                      </span>
+                      <p className="text-[10px] text-gray-400">
+                        Use <span className="text-purple-300 font-bold">▲ Up</span> and <span className="text-purple-300 font-bold">▼ Down</span> arrows to re-order the exact checklist sequence displayed on the website card.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                    {planForm.features.map((feat, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between p-2 rounded-lg bg-[#050507] border border-white/10 hover:border-purple-500/40 transition-colors"
+                      >
+                        <div className="flex items-center gap-2 min-w-0 pr-2">
+                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 shrink-0">
+                            #{idx + 1}
+                          </span>
+                          <span className="text-xs text-white font-medium truncate">
+                            {feat}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={(e) => handleMoveFeatureInSequence(idx, "up", e)}
+                            className={`p-1 rounded transition-colors ${
+                              idx === 0
+                                ? "text-gray-700 cursor-not-allowed"
+                                : "text-purple-300 hover:text-white hover:bg-purple-500/20 cursor-pointer"
+                            }`}
+                            title="Move Up in Sequence"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === (planForm.features?.length || 0) - 1}
+                            onClick={(e) => handleMoveFeatureInSequence(idx, "down", e)}
+                            className={`p-1 rounded transition-colors ${
+                              idx === (planForm.features?.length || 0) - 1
+                                ? "text-gray-700 cursor-not-allowed"
+                                : "text-purple-300 hover:text-white hover:bg-purple-500/20 cursor-pointer"
+                            }`}
+                            title="Move Down in Sequence"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleFeatureInPlan(feat)}
+                            className="p-1 text-gray-500 hover:text-red-400 rounded transition-colors ml-1 cursor-pointer"
+                            title="Remove from plan"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* DYNAMIC FEATURE CHECKLIST BUILDER */}
               <div className="space-y-3 pt-2 border-t border-white/10">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <label className="text-[11px] font-extrabold text-white uppercase tracking-wider font-mono flex items-center gap-1.5">
                       <CheckSquare className="h-4 w-4 text-purple-400" />
-                      Plan Features Checklist ({planForm.features?.length || 0} Enabled)
+                      Master Features Catalog Checklist ({planForm.features?.length || 0} Enabled)
                     </label>
                     <p className="text-[10px] text-gray-400">
                       Tick/untick features to include them in this plan, or add custom deliverables below.
