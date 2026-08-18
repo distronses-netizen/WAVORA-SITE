@@ -23,6 +23,7 @@ import {
   togglePlanActive,
   deletePlan,
   resetPlansToDefault,
+  movePlanOrder,
   AVAILABLE_PLAN_FEATURES,
   getStoredFeatures,
   addFeatureToChecklist,
@@ -1143,6 +1144,13 @@ ${single.lyrics || 'No associated lyrics provided.'}
       setPlanActionMessage("All plans reset to platform defaults.");
       setTimeout(() => setPlanActionMessage(null), 3500);
     }
+  };
+
+  const handleMovePlanPosition = (planId: string, direction: "up" | "down") => {
+    const reordered = movePlanOrder(planId, direction);
+    setPlansList(reordered);
+    setPlanActionMessage("Plan position order updated and synced live.");
+    setTimeout(() => setPlanActionMessage(null), 2500);
   };
 
   const handleToggleFeatureInPlan = (feature: string) => {
@@ -3107,7 +3115,7 @@ ${single.lyrics || 'No associated lyrics provided.'}
                     if (planFilter === "inactive") return plan.isActive === false;
                     return true;
                   })
-                  .map((plan) => {
+                  .map((plan, index) => {
                     const isPlanActive = plan.isActive !== false;
                     const priceDetails = getPlanPriceDetails(plan.id, plan.basePrice);
                     const isSingleType = plan.planType === "single";
@@ -3224,6 +3232,49 @@ ${single.lyrics || 'No associated lyrics provided.'}
 
                         {/* Plan Card Action Controls */}
                         <div className="mt-5 pt-4 border-t border-white/10 space-y-2">
+                          {/* Storefront Position / Ordering Control Row */}
+                          <div className="p-2 rounded-xl bg-purple-950/20 border border-purple-500/20 flex items-center justify-between">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                                Position #{index + 1}
+                              </span>
+                              <span className="text-[10px] text-gray-400 font-mono truncate">
+                                Website Order
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                disabled={index === 0}
+                                onClick={() => handleMovePlanPosition(plan.id, "up")}
+                                className={`px-2 py-1 rounded text-[10px] font-extrabold uppercase transition-all flex items-center gap-1 ${
+                                  index === 0
+                                    ? "text-gray-700 bg-white/5 cursor-not-allowed"
+                                    : "text-purple-300 bg-purple-500/20 hover:bg-purple-500/30 hover:text-white cursor-pointer border border-purple-500/30"
+                                }`}
+                                title="Move Earlier in Storefront Position Order"
+                              >
+                                <ArrowUp className="h-3 w-3" />
+                                Up
+                              </button>
+                              <button
+                                type="button"
+                                disabled={index === plansList.length - 1}
+                                onClick={() => handleMovePlanPosition(plan.id, "down")}
+                                className={`px-2 py-1 rounded text-[10px] font-extrabold uppercase transition-all flex items-center gap-1 ${
+                                  index === plansList.length - 1
+                                    ? "text-gray-700 bg-white/5 cursor-not-allowed"
+                                    : "text-purple-300 bg-purple-500/20 hover:bg-purple-500/30 hover:text-white cursor-pointer border border-purple-500/30"
+                                }`}
+                                title="Move Later in Storefront Position Order"
+                              >
+                                <ArrowDown className="h-3 w-3" />
+                                Down
+                              </button>
+                            </div>
+                          </div>
+
                           {/* One-Click Activate / Inactivate Toggle Button */}
                           <button
                             type="button"

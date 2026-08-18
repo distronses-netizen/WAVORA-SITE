@@ -264,8 +264,9 @@ export function removeFeatureFromChecklist(feature: string): string[] {
 export function getStoredPlans(): PricingPlan[] {
   const stored = localStorage.getItem("wavora_custom_plans");
   if (!stored) {
-    localStorage.setItem("wavora_custom_plans", JSON.stringify(DEFAULT_PLANS));
-    return DEFAULT_PLANS;
+    const seeded = DEFAULT_PLANS.map((p, idx) => ({ ...p, sortOrder: p.sortOrder ?? idx }));
+    localStorage.setItem("wavora_custom_plans", JSON.stringify(seeded));
+    return seeded;
   }
   try {
     const parsed: PricingPlan[] = JSON.parse(stored);
@@ -274,9 +275,10 @@ export function getStoredPlans(): PricingPlan[] {
     }
     
     // Ensure the free plan exists in custom plans if missing
-    let result = parsed.map(p => ({
+    let result = parsed.map((p, idx) => ({
       ...p,
-      isActive: p.isActive !== false // defaults to true if undefined
+      isActive: p.isActive !== false, // defaults to true if undefined
+      sortOrder: p.sortOrder !== undefined ? Number(p.sortOrder) : idx
     }));
 
     if (!result.some(p => p.id === "free")) {
@@ -287,6 +289,9 @@ export function getStoredPlans(): PricingPlan[] {
       }
     }
 
+    // Sort by sortOrder asc
+    result.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+
     return result;
   } catch (err) {
     return DEFAULT_PLANS;
@@ -295,7 +300,35 @@ export function getStoredPlans(): PricingPlan[] {
 
 // 1.1 Get active public plans (for customer storefront and checkout modals)
 export function getActivePlans(): PricingPlan[] {
-  return getStoredPlans().filter(p => p.isActive !== false);
+  return getStoredPlans()
+    .filter(p => p.isActive !== false)
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+}
+
+// Reorder plans in sequence
+export function movePlanOrder(planId: string, direction: "up" | "down"): PricingPlan[] {
+  const plans = getStoredPlans();
+  const index = plans.findIndex(p => p.id === planId);
+  if (index === -1) return plans;
+
+  if (direction === "up" && index > 0) {
+    const temp = plans[index];
+    plans[index] = plans[index - 1];
+    plans[index - 1] = temp;
+  } else if (direction === "down" && index < plans.length - 1) {
+    const temp = plans[index];
+    plans[index] = plans[index + 1];
+    plans[index + 1] = temp;
+  }
+
+  // Update sortOrder for each plan
+  const reordered = plans.map((p, idx) => ({
+    ...p,
+    sortOrder: idx
+  }));
+
+  saveStoredPlans(reordered);
+  return reordered;
 }
 
 // 2. Save stored plans
@@ -405,7 +438,7 @@ export async function syncOffersFromSupabase() {
     }
     
     if (!planError && planData && planData.length > 0) {
-      const mapped: PricingPlan[] = planData.map((row: any) => ({
+      const mapped: PricingPlan[] = planData.map((row: any, idx: number) => ({
         id: row.id,
         name: row.name,
         basePrice: Number(row.base_price || 0),
@@ -416,11 +449,14 @@ export async function syncOffersFromSupabase() {
         description: row.description || "",
         popular: Boolean(row.popular),
         isActive: row.is_active !== false,
+        sortOrder: row.sort_order !== undefined && row.sort_order !== null ? Number(row.sort_order) : idx,
         features: Array.isArray(row.features) ? row.features : (typeof row.features === "string" ? JSON.parse(row.features) : []),
         ctaText: row.cta_text || (row.plan_type === "single" ? "Launch Single Track" : "Apply for Distribution"),
         accent: row.accent || "",
         isCustom: Boolean(row.is_custom)
       }));
+
+      mapped.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
       localStorage.setItem("wavora_custom_plans", JSON.stringify(mapped));
       window.dispatchEvent(new Event("wavora_plans_updated"));
@@ -435,7 +471,7 @@ export async function syncOffersFromSupabase() {
 // Sync plans to Supabase table
 async function syncPlansToSupabase(plans: PricingPlan[]) {
   try {
-    const rows = plans.map(p => ({
+    const rows = plans.map((p, idx) => ({
       id: p.id,
       name: p.name,
       base_price: p.basePrice,
@@ -446,6 +482,7 @@ async function syncPlansToSupabase(plans: PricingPlan[]) {
       description: p.description,
       popular: p.popular,
       is_active: p.isActive !== false,
+      sort_order: p.sortOrder !== undefined ? p.sortOrder : idx,
       features: p.features,
       cta_text: p.ctaText,
       accent: p.accent,

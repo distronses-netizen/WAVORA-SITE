@@ -19,6 +19,7 @@ export interface PricingPlan {
   accent?: string;
   isCustom?: boolean;
   isActive?: boolean;
+  sortOrder?: number;
 }
 
 export interface FeatureComparison {
