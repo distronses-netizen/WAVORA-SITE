@@ -395,7 +395,15 @@ export function getStoredOffers(): Record<string, PlanOffer> {
 // Sync plans from Supabase
 export async function syncOffersFromSupabase() {
   try {
-    const { data: planData, error: planError } = await supabase.from("custom_plans").select("*");
+    let { data: planData, error: planError } = await supabase.from("distribution_plans").select("*");
+    if (planError || !planData || planData.length === 0) {
+      const fallback = await supabase.from("custom_plans").select("*");
+      if (fallback.data && fallback.data.length > 0) {
+        planData = fallback.data;
+        planError = fallback.error;
+      }
+    }
+    
     if (!planError && planData && planData.length > 0) {
       const mapped: PricingPlan[] = planData.map((row: any) => ({
         id: row.id,
@@ -407,6 +415,7 @@ export async function syncOffersFromSupabase() {
         planType: row.plan_type || "annual",
         description: row.description || "",
         popular: Boolean(row.popular),
+        isActive: row.is_active !== false,
         features: Array.isArray(row.features) ? row.features : (typeof row.features === "string" ? JSON.parse(row.features) : []),
         ctaText: row.cta_text || (row.plan_type === "single" ? "Launch Single Track" : "Apply for Distribution"),
         accent: row.accent || "",
@@ -436,6 +445,7 @@ async function syncPlansToSupabase(plans: PricingPlan[]) {
       plan_type: p.planType,
       description: p.description,
       popular: p.popular,
+      is_active: p.isActive !== false,
       features: p.features,
       cta_text: p.ctaText,
       accent: p.accent,
@@ -443,7 +453,10 @@ async function syncPlansToSupabase(plans: PricingPlan[]) {
       updated_at: new Date().toISOString()
     }));
 
-    await supabase.from("custom_plans").upsert(rows);
+    const { error: err1 } = await supabase.from("distribution_plans").upsert(rows);
+    if (err1) {
+      await supabase.from("custom_plans").upsert(rows);
+    }
   } catch (err) {
     console.warn("Failed to synchronize plans to Supabase:", err);
   }
