@@ -3,10 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Play, Sparkles, Star, Headset, ArrowRight, Disc } from "lucide-react";
-import { motion } from "motion/react";
+import React, { useState } from "react";
+import { Play, Pause, Sparkles, Star, Headset, ArrowRight, Disc, Volume2, Radio, Zap, ShieldCheck } from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
 
 export default function Hero() {
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [isMastered, setIsMastered] = useState(true);
+  const [activePreset, setActivePreset] = useState<"ATMOS 3D" | "24BIT FLAC" | "AI PURE">("ATMOS 3D");
+  const [bpm, setBpm] = useState(128);
   return (
     <section
       id="hero-section"
@@ -167,33 +172,61 @@ export default function Hero() {
               <div className="absolute -inset-4 rounded-full border border-purple-500/10 animate-[spin_40s_linear_infinite]" />
               <div className="absolute -inset-8 rounded-full border border-cyan-500/5 animate-[spin_60s_linear_infinite]" />
 
-              {/* Glassmorphic Player Card */}
-              <div className="glassmorphism-card rounded-2xl p-6 relative overflow-hidden backdrop-blur-2xl">
-                {/* Vinyl Plate Effect */}
-                <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-neutral-900 flex items-center justify-center border border-white/10 group mb-6">
-                  {/* Neon Radial Gradient */}
-                  <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(139,92,246,0.35)_0%,transparent_70%)]" />
+              {/* Cyberpunk Hologram Interactive Studio Deck */}
+              <div className="glassmorphism-card rounded-3xl p-6 relative overflow-hidden backdrop-blur-2xl border border-purple-500/30 shadow-[0_0_50px_rgba(168,85,247,0.2)]">
+                {/* Holographic Glowing Scanner Bar */}
+                <motion.div
+                  className="absolute inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent z-20 pointer-events-none"
+                  animate={{ top: ["0%", "100%", "0%"] }}
+                  transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+                />
+
+                {/* Laser Vinyl Deck Stage */}
+                <div className="relative aspect-square w-full rounded-2xl overflow-hidden bg-gradient-to-b from-neutral-950 via-[#0E0C1B] to-neutral-950 flex items-center justify-center border border-white/10 group mb-6 shadow-inner">
+                  {/* Neon Radial Aura */}
+                  <div className={`absolute inset-0 transition-opacity duration-700 ${isPlaying ? 'opacity-100' : 'opacity-40'} bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.25)_0%,rgba(168,85,247,0.15)_50%,transparent_80%)]`} />
                   
-                  {/* Decorative vinyl tracks */}
-                  <div className="absolute w-[85%] h-[85%] rounded-full border border-neutral-800/80 flex items-center justify-center">
-                    <div className="w-[70%] h-[70%] rounded-full border border-neutral-800/60 flex items-center justify-center">
-                      <div className="w-[50%] h-[50%] rounded-full border border-neutral-800/40 flex items-center justify-center">
-                        <div className="w-12 h-12 rounded-full bg-neutral-950 flex items-center justify-center border border-white/5 shadow-inner">
-                          <div className="w-4 h-4 rounded-full bg-gradient-purple-cyan animate-pulse" />
-                        </div>
+                  {/* Rotating Laser Vinyl Ring */}
+                  <motion.div 
+                    className="absolute w-[82%] h-[82%] rounded-full border border-purple-500/30 flex items-center justify-center shadow-[0_0_30px_rgba(168,85,247,0.15)]"
+                    animate={{ rotate: isPlaying ? 360 : 0 }}
+                    transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
+                  >
+                    <div className="w-[72%] h-[72%] rounded-full border border-dashed border-cyan-500/40 flex items-center justify-center">
+                      <div className="w-[52%] h-[52%] rounded-full border border-purple-400/30 flex items-center justify-center">
+                        {/* Center Interactive Vinyl Puck */}
+                        <motion.button
+                          whileHover={{ scale: 1.15 }}
+                          whileTap={{ scale: 0.9 }}
+                          onClick={() => setIsPlaying(!isPlaying)}
+                          className="w-14 h-14 rounded-full bg-neutral-950 flex items-center justify-center border border-cyan-400/40 shadow-[0_0_20px_rgba(6,182,212,0.4)] cursor-pointer group/btn relative z-30"
+                          title={isPlaying ? "Pause Deck" : "Play Hologram"}
+                        >
+                          {isPlaying ? (
+                            <Pause className="h-5 w-5 text-cyan-300 fill-cyan-300" />
+                          ) : (
+                            <Play className="h-5 w-5 text-purple-300 fill-purple-300 ml-0.5" />
+                          )}
+                        </motion.button>
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
 
-                  {/* Soundwave Bars Floating on Top */}
-                  <div className="absolute bottom-6 flex items-end justify-center gap-[4px] h-12 w-full px-8">
-                    {[3, 7, 5, 8, 4, 9, 6, 8, 3, 5, 8, 9, 4, 7, 5, 10, 6, 8, 4, 3].map((val, idx) => (
+                  {/* Reactive Audio Spectrum Bars */}
+                  <div className="absolute bottom-5 flex items-end justify-center gap-[3px] h-14 w-full px-8 pointer-events-none">
+                    {[4, 8, 5, 9, 3, 10, 7, 9, 4, 6, 8, 10, 5, 8, 6, 10, 7, 9, 4, 3, 7, 9, 5].map((val, idx) => (
                       <motion.div
                         key={idx}
-                        className="w-[3px] bg-purple-400 rounded-full"
-                        animate={{ height: [`${val * 10}%`, `${(val + 3) % 10 * 10 + 10}%`, `${val * 10}%`] }}
+                        className={`w-[3px] rounded-full ${
+                          activePreset === "ATMOS 3D" 
+                            ? "bg-gradient-to-t from-purple-500 to-cyan-400" 
+                            : activePreset === "24BIT FLAC" 
+                            ? "bg-gradient-to-t from-emerald-500 to-cyan-300" 
+                            : "bg-gradient-to-t from-rose-500 to-purple-400"
+                        }`}
+                        animate={isPlaying ? { height: [`${val * 9}%`, `${((val + 4) % 10) * 10 + 10}%`, `${val * 9}%`] } : { height: "15%" }}
                         transition={{
-                          duration: 1 + (idx % 3) * 0.2,
+                          duration: 0.6 + (idx % 4) * 0.15,
                           repeat: Infinity,
                           ease: "easeInOut"
                         }}
@@ -201,47 +234,127 @@ export default function Hero() {
                     ))}
                   </div>
 
-                  <div className="absolute top-4 left-4 flex items-center gap-1 bg-black/40 backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] font-bold text-cyan-400 border border-cyan-400/20 uppercase tracking-widest">
-                    <Star className="h-2.5 w-2.5 fill-cyan-400 animate-spin" /> High Definition
+                  {/* High Definition Hologram Tag */}
+                  <div className="absolute top-4 left-4 flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-mono font-bold text-cyan-300 border border-cyan-400/30 uppercase tracking-wider shadow-lg">
+                    <Radio className="h-3 w-3 text-cyan-400 animate-pulse" />
+                    <span>{isPlaying ? `${bpm} BPM - LIVE` : "DECK PAUSED"}</span>
+                  </div>
+
+                  {/* Quick Preset Selector Badge */}
+                  <div className="absolute top-4 right-4 flex items-center gap-1 bg-purple-950/80 backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] font-mono font-extrabold text-purple-300 border border-purple-500/30">
+                    <Zap className="h-3 w-3 text-yellow-400 animate-bounce" />
+                    <span>{activePreset}</span>
                   </div>
                 </div>
 
-                {/* Simulated Metadata */}
+                {/* Hologram Controls & Interactive Sound Engine Selector */}
                 <div className="space-y-4">
                   <div className="flex justify-between items-center">
                     <div>
-                      <h3 className="text-lg font-bold text-white tracking-tight">Independent Standard</h3>
-                      <p className="text-xs text-neutral-400">Wavora Audio Engine v2.4</p>
+                      <h3 className="text-base font-extrabold text-white tracking-tight flex items-center gap-1.5 font-sans">
+                        <span>Wavora Hologram Deck</span>
+                        <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                      </h3>
+                      <p className="text-[11px] text-neutral-400 font-mono">Live Master Output • 100% Artist Split</p>
                     </div>
-                    <div className="px-3 py-1 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-neutral-300">
-                      96KHZ FLAC
+
+                    {/* Interactive Audio Mode Switcher */}
+                    <div className="flex bg-white/5 p-1 rounded-xl border border-white/10 gap-1">
+                      {(["ATMOS 3D", "24BIT FLAC", "AI PURE"] as const).map((preset) => (
+                        <button
+                          key={preset}
+                          onClick={() => setActivePreset(preset)}
+                          className={`px-2 py-1 rounded-lg text-[9px] font-mono font-bold transition-all cursor-pointer ${
+                            activePreset === preset
+                              ? "bg-purple-600 text-white shadow-[0_0_10px_rgba(168,85,247,0.4)]"
+                              : "text-neutral-400 hover:text-white hover:bg-white/5"
+                          }`}
+                        >
+                          {preset.split(" ")[0]}
+                        </button>
+                      ))}
                     </div>
                   </div>
 
-                  {/* Progress Line */}
-                  <div className="space-y-1">
-                    <div className="h-1 bg-neutral-800 rounded-full overflow-hidden">
+                  {/* Realtime Waveform Progress */}
+                  <div className="space-y-1.5">
+                    <div className="h-1.5 bg-neutral-900 rounded-full overflow-hidden border border-white/5 p-0.5 relative">
                       <motion.div
-                        className="h-full bg-gradient-purple-cyan"
-                        animate={{ width: ["0%", "72%"] }}
-                        transition={{ duration: 4, repeat: Infinity, repeatType: "reverse" }}
+                        className="h-full rounded-full bg-gradient-purple-cyan shadow-[0_0_10px_rgba(34,211,238,0.5)]"
+                        animate={isPlaying ? { width: ["0%", "100%"] } : { width: "45%" }}
+                        transition={isPlaying ? { duration: 18, repeat: Infinity, ease: "linear" } : { duration: 0.3 }}
                       />
                     </div>
-                    <div className="flex justify-between text-[10px] font-mono text-neutral-500">
-                      <span>02:14</span>
-                      <span>03:12</span>
+                    <div className="flex justify-between text-[10px] font-mono text-neutral-400 font-medium">
+                      <span>01:42</span>
+                      <span className="text-cyan-400 font-bold uppercase tracking-wider animate-pulse">
+                        {isPlaying ? "Syncing to Spotify & Apple..." : "Ready to Distribute"}
+                      </span>
+                      <span>03:45</span>
                     </div>
                   </div>
 
-                  {/* Micro Buttons */}
-                  <div className="flex items-center justify-between pt-1">
-                    <div className="flex items-center gap-1.5 text-xs text-neutral-400">
-                      <Headset className="h-4 w-4 text-purple-400" />
-                      <span>Ready for Apple & Spotify</span>
+                  {/* AI Mastering Engine Interactive A/B Toggle */}
+                  <div className="bg-white/5 rounded-2xl p-3 border border-purple-500/20 space-y-2">
+                    <div className="flex justify-between items-center text-xs font-mono">
+                      <span className="text-neutral-300 font-bold flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 text-purple-400" />
+                        AI Audio Mastering Engine
+                      </span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${isMastered ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'bg-neutral-800 text-neutral-400'}`}>
+                        {isMastered ? "-14.0 LUFS Peak (Mastered)" : "Raw Mix (Unmastered)"}
+                      </span>
                     </div>
-                    <span className="text-[10px] font-bold text-neutral-300 uppercase bg-purple-500/10 text-purple-300 border border-purple-500/20 px-2 py-0.5 rounded">
-                      Active
-                    </span>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setIsMastered(false)}
+                        className={`flex-1 py-1.5 rounded-xl text-[10px] font-mono font-bold transition-all cursor-pointer ${
+                          !isMastered ? "bg-neutral-800 text-white border border-white/20 shadow" : "text-neutral-500 hover:text-neutral-300"
+                        }`}
+                      >
+                        Unmastered Raw
+                      </button>
+                      <button
+                        onClick={() => setIsMastered(true)}
+                        className={`flex-1 py-1.5 rounded-xl text-[10px] font-mono font-extrabold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                          isMastered 
+                            ? "bg-gradient-to-r from-purple-600 to-cyan-600 text-white shadow-[0_0_15px_rgba(168,85,247,0.4)] border border-cyan-400/30" 
+                            : "text-neutral-500 hover:text-neutral-300"
+                        }`}
+                      >
+                        <Zap className="h-3 w-3 text-yellow-300 animate-pulse" />
+                        Wavora AI Mastered
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Dual Action Buttons: Distribution & Instant AI Mastering */}
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <motion.button
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        window.dispatchEvent(new CustomEvent("open-single-track-distribute"));
+                      }}
+                      className="py-3 px-3 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-600 text-white font-sans text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[0_0_20px_rgba(168,85,247,0.3)] hover:shadow-[0_0_30px_rgba(6,182,212,0.5)] transition-all cursor-pointer border border-white/20 text-center"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 animate-spin text-cyan-200 shrink-0" />
+                      <span className="truncate">Distribute</span>
+                    </motion.button>
+
+                    <motion.a
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      href="https://master.wavora.live"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-3 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white font-sans text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 border border-purple-500/40 hover:border-purple-400 shadow-[0_0_15px_rgba(139,92,246,0.2)] transition-all cursor-pointer text-center"
+                    >
+                      <Zap className="h-3.5 w-3.5 text-yellow-400 shrink-0" />
+                      <span className="truncate">AI Mastering</span>
+                    </motion.a>
                   </div>
                 </div>
               </div>

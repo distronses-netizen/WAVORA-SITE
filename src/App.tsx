@@ -12,6 +12,7 @@ import Footer from "./components/Footer";
 import ApplicationModal from "./components/ApplicationModal";
 import AdminPanel from "./components/AdminPanel";
 import SingleTrackDistributor from "./components/SingleTrackDistributor";
+import RunningTicker from "./components/RunningTicker";
 import { syncOffersFromSupabase } from "./lib/pricing";
 
 import FreeDistributionPage from "./components/FreeDistributionPage";
@@ -218,6 +219,9 @@ export default function App() {
       <main className="flex-grow flex flex-col" id="wavora-sections-container">
         {/* Section 1: Hero Cover page */}
         <Hero />
+
+        {/* Right-to-Left Running Banner */}
+        <RunningTicker />
 
         {/* Section 2: About Value Deck */}
         <About />
