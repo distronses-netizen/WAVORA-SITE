@@ -37,7 +37,6 @@ export default function Navbar() {
   const navLinks: NavLink[] = [
     { name: "About", href: "#about", hash: "about", icon: Disc, external: false },
     { name: "Distribution & Pricing", href: "#pricing", hash: "pricing", icon: Music, external: false },
-    { name: "Free Distribution", href: "#free", action: "free-modal", icon: Sparkles, external: false },
     { name: "Mastering", href: "https://master.wavora.live", hash: "", icon: Sparkles, external: true },
   ];
 
@@ -101,39 +100,45 @@ export default function Navbar() {
 
           {/* Desktop CTA */}
           <div className="hidden lg:flex shrink-0 items-center gap-3" id="desktop-cta-container">
-            <button
+            <motion.button
               id="nav-single-track-btn"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.98 }}
               onClick={(e) => {
                 e.preventDefault();
                 window.dispatchEvent(new CustomEvent("open-single-track-distribute"));
               }}
               className="px-5 py-2.5 rounded-full text-sm font-bold border border-cyan-500/50 text-cyan-300 hover:border-cyan-400 bg-cyan-500/10 hover:bg-cyan-500/20 transition-all duration-300 cursor-pointer flex items-center gap-1.5 shadow-[0_0_15px_rgba(6,182,212,0.15)]"
             >
-              <Disc className="h-4 w-4" />
+              <Disc className="h-4 w-4 text-cyan-400 animate-spin" />
               Single Track Release
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               id="nav-free-distribution-btn"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.98 }}
               onClick={(e) => {
                 e.preventDefault();
                 window.dispatchEvent(new CustomEvent("open-free-modal"));
               }}
               className="px-5 py-2.5 rounded-full text-sm font-bold border border-purple-500/50 text-purple-300 hover:border-purple-400 bg-purple-500/10 hover:bg-purple-500/20 transition-all duration-300 cursor-pointer flex items-center gap-1.5 shadow-[0_0_15px_rgba(168,85,247,0.15)]"
             >
-              <Sparkles className="h-4 w-4" />
+              <Sparkles className="h-4 w-4 text-purple-400 animate-pulse" />
               Free Distribution
-            </button>
+            </motion.button>
             {/* LINK: Dashboard Link Placeholder --> */}
-            <button
+            <motion.button
               id="nav-apply-btn"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.98 }}
               onClick={(e) => {
                 e.preventDefault();
                 window.dispatchEvent(new CustomEvent("open-apply-modal", { detail: { planId: "pro" } }));
               }}
-              className="px-5 py-2.5 rounded-full text-sm font-bold bg-white text-black hover:bg-gray-200 transition-all duration-300 cursor-pointer animate-pulse"
+              className="px-5 py-2.5 rounded-full text-sm font-bold bg-white text-black hover:bg-gray-100 transition-all duration-300 cursor-pointer font-extrabold shadow-[0_0_20px_rgba(255,255,255,0.3)]"
             >
               Apply for Distribution
-            </button>
+            </motion.button>
           </div>
 
           {/* Mobile Menu Button */}

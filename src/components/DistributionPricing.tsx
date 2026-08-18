@@ -42,7 +42,7 @@ export default function DistributionPricing() {
 
   const comparisons: FeatureComparison[] = [
     { category: "Distribution", featureName: "Supported Platforms", basic: "150 platforms", pro: "150 platforms", elite: "150+ platforms" },
-    { category: "Distribution", featureName: "Royalty Percentage", basic: "80%", pro: "90%", elite: "100%" },
+    { category: "Distribution", featureName: "Royalty Percentage", basic: "80%", pro: "90%", elite: "95%" },
     { category: "Distribution", featureName: "Release Turnaround", basic: "7 days", pro: "3-5 days", elite: "2-3 days" },
     { category: "Support", featureName: "Channels Covered", basic: "WhatsApp, call & email", pro: "Priority WhatsApp, email, call", elite: "Fastest WhatsApp, call, email" },
     { category: "Verification", featureName: "OAC (Official Artist Channel)", basic: true, pro: true, elite: true },
@@ -120,22 +120,27 @@ export default function DistributionPricing() {
 
         {/* Dynamic Plan Cards Grid */}
         <div className={`grid grid-cols-1 ${activePlans.length === 2 ? 'md:grid-cols-2 max-w-4xl mx-auto' : 'md:grid-cols-2 lg:grid-cols-3'} gap-6 lg:gap-8 items-stretch mb-24`} id="pricing-grid-cards">
-          {activePlans.map((plan) => {
+          {activePlans.map((plan, idx) => {
             const isOneTime = pricingMode === "single";
             const priceInfo = getPlanPriceDetails(plan.id, isAnnual, isOneTime);
 
             return (
-              <div
+              <motion.div
                 key={plan.id}
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "-50px" }}
+                transition={{ duration: 0.5, delay: idx * 0.1 }}
+                whileHover={{ y: -8, scale: 1.02 }}
                 className={`rounded-2xl border p-8 flex flex-col justify-between transition-all duration-300 relative ${
                   plan.popular 
-                    ? "border-purple-500 bg-white/10 backdrop-blur-md shadow-[0_0_40px_rgba(139,92,246,0.12)] md:-translate-y-2 z-10" 
-                    : "border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/10"
+                    ? "border-purple-500/80 bg-purple-950/20 backdrop-blur-md shadow-[0_0_50px_rgba(139,92,246,0.2)] md:-translate-y-2 z-10" 
+                    : "border-white/10 bg-white/5 hover:border-white/30 hover:bg-white/10"
                 }`}
               >
                 {plan.popular && (
-                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-gradient-purple-cyan text-white text-[11px] font-extrabold uppercase tracking-widest flex items-center gap-1.5 shadow-md whitespace-nowrap">
-                    <Sparkles className="h-3 w-3 animate-spin" /> Most Recommended
+                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-gradient-purple-cyan text-white text-[11px] font-extrabold uppercase tracking-widest flex items-center gap-1.5 shadow-xl whitespace-nowrap border border-white/20">
+                    <Sparkles className="h-3.5 w-3.5 animate-spin text-cyan-300" /> Most Recommended
                   </div>
                 )}
 
@@ -143,7 +148,7 @@ export default function DistributionPricing() {
                 <div>
                   <div className="flex justify-between items-start mb-4">
                     <h3 className="text-xl font-bold text-white tracking-tight">{plan.name}</h3>
-                    {plan.id.includes("elite") && <Trophy className="h-5 w-5 text-yellow-500 shrink-0" />}
+                    {plan.id.includes("elite") && <Trophy className="h-5 w-5 text-yellow-400 shrink-0 animate-bounce" />}
                     {plan.id.includes("basic") && <Globe className="h-5 w-5 text-neutral-400 shrink-0" />}
                   </div>
 
@@ -181,7 +186,7 @@ export default function DistributionPricing() {
                   <ul className="space-y-3.5 mb-8 border-t border-white/10 pt-6 text-sm" id={`features-${plan.id}`}>
                     {plan.features.map((feature, fIdx) => (
                       <li key={fIdx} className="flex items-start gap-2.5 text-neutral-300">
-                        <div className="mt-0.5 rounded bg-purple-500/10 p-0.5 shrink-0">
+                        <div className="mt-0.5 rounded bg-purple-500/15 p-0.5 shrink-0 border border-purple-500/30">
                           <Check className="h-3.5 w-3.5 text-purple-400" />
                         </div>
                         <span className="leading-tight text-xs font-normal text-neutral-300">{feature}</span>
@@ -192,8 +197,10 @@ export default function DistributionPricing() {
 
                 {/* CTA Button */}
                 <div className="pt-2">
-                  <button
+                  <motion.button
                     type="button"
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.97 }}
                     onClick={(e) => {
                       e.preventDefault();
                       if (pricingMode === "single") {
@@ -204,14 +211,14 @@ export default function DistributionPricing() {
                     }}
                     className={`block w-full py-3.5 rounded-xl text-center text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer ${
                       plan.popular
-                        ? "bg-white text-black hover:bg-gray-200 shadow-lg"
-                        : "bg-white/5 hover:bg-white/15 text-white border border-white/10"
+                        ? "bg-white text-black hover:bg-gray-100 shadow-[0_0_20px_rgba(255,255,255,0.2)] font-black"
+                        : "bg-white/10 hover:bg-white/20 text-white border border-white/15"
                     }`}
                   >
                     {plan.ctaText || (pricingMode === "single" ? "Launch Single Track" : "Apply for Distribution")}
-                  </button>
+                  </motion.button>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
         </div>

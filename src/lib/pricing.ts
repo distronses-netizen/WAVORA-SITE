@@ -8,7 +8,7 @@ import { PricingPlan } from "../types";
 
 export const AVAILABLE_PLAN_FEATURES = [
   "Distribute to 150+ digital streaming platforms",
-  "100% royalty split to absolute artist",
+  "95% royalty split to absolute artist",
   "90% royalty split to absolute artist",
   "80% royalty split to absolute artist",
   "70% royalty split to absolute artist",
@@ -121,7 +121,7 @@ export const DEFAULT_PLANS: PricingPlan[] = [
     isActive: true,
     features: [
       "Distribute to 150+ digital streaming platforms",
-      "100% royalty split to absolute artist",
+      "95% royalty split to absolute artist",
       "2-3 days fastest express release",
       "Dedicated WhatsApp, call & email support",
       "Get showcased directly at Wavora events",
@@ -194,7 +194,7 @@ export const DEFAULT_PLANS: PricingPlan[] = [
     isActive: true,
     features: [
       "Distribute to 150+ digital streaming platforms",
-      "100% royalty split to absolute artist",
+      "95% royalty split to absolute artist",
       "2-3 days fastest express release",
       "YouTube Content ID audio fingerprinting",
       "Professional Dolby Atmos / Spatial Audio checks",

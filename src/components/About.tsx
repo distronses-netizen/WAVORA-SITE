@@ -71,7 +71,8 @@ export default function About() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-100px" }}
                 transition={{ duration: 0.5, delay: idx * 0.1 }}
-                className="group relative rounded-2xl p-8 bg-white/5 border border-white/10 hover:bg-white/10 transition-all duration-300 flex flex-col justify-between overflow-hidden"
+                whileHover={{ y: -6, scale: 1.02 }}
+                className="group relative rounded-2xl p-8 bg-white/5 border border-white/10 hover:border-purple-500/30 hover:bg-white/10 transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-lg hover:shadow-[0_10px_30px_rgba(168,85,247,0.1)]"
               >
                 {/* Subtle Radial Glow on hover */}
                 <div className={`absolute top-0 right-0 w-32 h-32 bg-violet-500/0 group-hover:bg-${pillar.accent}-500/5 blur-2xl rounded-full transition-colors duration-500 pointer-events-none`} />
@@ -102,7 +103,14 @@ export default function About() {
         </div>
 
         {/* Integrated Core Philosophy Statement Card */}
-        <div className="mt-16 bg-gradient-to-r from-purple-950/20 to-cyan-950/10 rounded-2xl border border-white/10 p-8 sm:p-10 relative overflow-hidden" id="about-editorial-card">
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.6 }}
+          className="mt-16 bg-gradient-to-r from-purple-950/40 via-[#0B0B0F] to-cyan-950/30 rounded-2xl border border-purple-500/20 p-8 sm:p-10 relative overflow-hidden shadow-[0_0_40px_rgba(139,92,246,0.15)]"
+          id="about-editorial-card"
+        >
           <div className="absolute inset-0 bg-[radial-gradient(#1c1a2f_1px,transparent_1px)] [background-size:16px_16px] opacity-40" />
           <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-8 space-y-4">
@@ -122,7 +130,7 @@ export default function About() {
               </a>
             </div>
           </div>
-        </div>
+        </motion.div>
 
       </div>
     </section>

@@ -79,50 +79,57 @@ export default function Hero() {
               className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 flex-wrap"
               id="hero-actions"
             >
-              <a
+              <motion.a
                 id="hero-primary-cta"
                 href="#pricing"
-                className="w-full sm:w-auto px-8 py-4 rounded-full text-center text-sm font-bold bg-white text-black hover:bg-gray-200 transition-all duration-300 shadow-xl flex items-center justify-center gap-2 group"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.98 }}
+                className="w-full sm:w-auto px-8 py-4 rounded-full text-center text-sm font-bold bg-white text-black hover:bg-gray-100 transition-all duration-300 shadow-[0_0_25px_rgba(255,255,255,0.25)] flex items-center justify-center gap-2 group cursor-pointer"
               >
                 Explore Plans
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </a>
+              </motion.a>
 
-              {/* LINK: Dashboard Link Placeholder --> */}
-              <button
+              <motion.button
                 id="hero-secondary-cta"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.98 }}
                 onClick={(e) => {
                   e.preventDefault();
                   window.dispatchEvent(new CustomEvent("open-apply-modal", { detail: { planId: "pro" } }));
                 }}
-                className="w-full sm:w-auto px-8 py-4 rounded-full text-center text-sm font-bold border border-white/10 text-white hover:border-white/20 bg-white/5 hover:bg-white/10 transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer font-sans"
+                className="w-full sm:w-auto px-8 py-4 rounded-full text-center text-sm font-bold border border-white/20 text-white hover:border-white/40 bg-white/5 hover:bg-white/10 transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer font-sans"
               >
                 Join Wavora Live
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
                 id="hero-free-distribution-cta"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.98 }}
                 onClick={(e) => {
                   e.preventDefault();
                   window.dispatchEvent(new CustomEvent("open-free-modal"));
                 }}
-                className="w-full sm:w-auto px-8 py-4 rounded-full text-center text-sm font-bold border border-purple-500/50 text-purple-300 hover:border-purple-400 bg-purple-500/10 hover:bg-purple-500/20 transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer font-sans shadow-[0_0_15px_rgba(168,85,247,0.15)] hover:shadow-[0_0_20px_rgba(168,85,247,0.3)]"
+                className="w-full sm:w-auto px-8 py-4 rounded-full text-center text-sm font-bold border border-purple-500/50 text-purple-300 hover:border-purple-400 bg-purple-500/10 hover:bg-purple-500/20 transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer font-sans shadow-[0_0_20px_rgba(168,85,247,0.2)] hover:shadow-[0_0_30px_rgba(168,85,247,0.4)]"
               >
-                <Sparkles className="h-4 w-4" />
+                <Sparkles className="h-4 w-4 text-purple-400 animate-pulse" />
                 Free Distribution
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
                 id="hero-single-track-cta"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.98 }}
                 onClick={(e) => {
                   e.preventDefault();
                   window.dispatchEvent(new CustomEvent("open-single-track-distribute"));
                 }}
-                className="w-full sm:w-auto px-8 py-4 rounded-full text-center text-sm font-bold border border-cyan-500/50 text-cyan-300 hover:border-cyan-400 bg-cyan-500/10 hover:bg-cyan-500/20 transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer font-sans shadow-[0_0_15px_rgba(6,182,212,0.15)] hover:shadow-[0_0_20px_rgba(6,182,212,0.3)]"
+                className="w-full sm:w-auto px-8 py-4 rounded-full text-center text-sm font-bold border border-cyan-500/50 text-cyan-300 hover:border-cyan-400 bg-cyan-500/10 hover:bg-cyan-500/20 transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer font-sans shadow-[0_0_20px_rgba(6,182,212,0.2)] hover:shadow-[0_0_30px_rgba(6,182,212,0.4)]"
               >
-                <Disc className="h-4 w-4" />
+                <Disc className="h-4 w-4 text-cyan-400 animate-spin" />
                 Single Track Release
-              </button>
+              </motion.button>
             </motion.div>
 
             {/* Trust Badges */}
