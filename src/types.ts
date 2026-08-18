@@ -10,8 +10,8 @@ export interface PricingPlan {
   basePrice: number;
   offerPrice?: number | null;
   offerLabel?: string;
-  period: string; // e.g. "year" or "one-time release"
-  planType: "annual" | "single";
+  period: string; // e.g. "year", "one-time release", "forever"
+  planType: "annual" | "single" | "free";
   description: string;
   popular: boolean;
   features: string[];

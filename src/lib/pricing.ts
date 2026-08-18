@@ -35,6 +35,31 @@ export const AVAILABLE_PLAN_FEATURES = [
 ];
 
 export const DEFAULT_PLANS: PricingPlan[] = [
+  // Free Distribution Plan
+  {
+    id: "free",
+    name: "Free Distribution Plan",
+    basePrice: 0,
+    offerPrice: 0,
+    offerLabel: "100% Free",
+    period: "forever",
+    planType: "free",
+    description: "Launch your music to 150+ digital streaming platforms worldwide with 0 upfront cost.",
+    popular: false,
+    isActive: true,
+    features: [
+      "Distribute to 150+ digital streaming platforms",
+      "70% royalty split to absolute artist",
+      "Standard turnaround time",
+      "Standard support via WhatsApp, call & email",
+      "Free ISRC and UPC barcode generation",
+      "Official Artist Channel (OAC) setup"
+    ],
+    ctaText: "Apply for Free",
+    accent: "border-emerald-500/40 hover:border-emerald-500/60 bg-emerald-950/20",
+    isCustom: false
+  },
+
   // Annual Subscription Plans
   {
     id: "basic",
@@ -182,6 +207,7 @@ export const DEFAULT_PLANS: PricingPlan[] = [
 ];
 
 export const BASE_PRICES: Record<string, { annual: number; oneTime: number }> = {
+  free: { annual: 0, oneTime: 0 },
   basic: { annual: 799, oneTime: 49 },
   pro: { annual: 1499, oneTime: 99 },
   elite: { annual: 2499, oneTime: 149 }
@@ -192,6 +218,46 @@ export interface PlanOffer {
   annualOfferPrice: number | null;
   oneTimeOfferPrice: number | null;
   offerLabel: string;
+}
+
+// Feature checklist management
+export function getStoredFeatures(): string[] {
+  const stored = localStorage.getItem("wavora_plan_features");
+  if (!stored) {
+    localStorage.setItem("wavora_plan_features", JSON.stringify(AVAILABLE_PLAN_FEATURES));
+    return AVAILABLE_PLAN_FEATURES;
+  }
+  try {
+    const parsed = JSON.parse(stored);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed;
+    }
+  } catch {}
+  return AVAILABLE_PLAN_FEATURES;
+}
+
+export function saveStoredFeatures(features: string[]) {
+  localStorage.setItem("wavora_plan_features", JSON.stringify(features));
+  window.dispatchEvent(new Event("wavora_features_updated"));
+}
+
+export function addFeatureToChecklist(feature: string): string[] {
+  const trimmed = feature.trim();
+  if (!trimmed) return getStoredFeatures();
+  const current = getStoredFeatures();
+  if (!current.includes(trimmed)) {
+    const updated = [trimmed, ...current];
+    saveStoredFeatures(updated);
+    return updated;
+  }
+  return current;
+}
+
+export function removeFeatureFromChecklist(feature: string): string[] {
+  const current = getStoredFeatures();
+  const updated = current.filter(f => f !== feature);
+  saveStoredFeatures(updated);
+  return updated;
 }
 
 // 1. Get all stored plans
@@ -206,10 +272,22 @@ export function getStoredPlans(): PricingPlan[] {
     if (!Array.isArray(parsed) || parsed.length === 0) {
       return DEFAULT_PLANS;
     }
-    return parsed.map(p => ({
+    
+    // Ensure the free plan exists in custom plans if missing
+    let result = parsed.map(p => ({
       ...p,
       isActive: p.isActive !== false // defaults to true if undefined
     }));
+
+    if (!result.some(p => p.id === "free")) {
+      const freePlanDefault = DEFAULT_PLANS.find(p => p.id === "free");
+      if (freePlanDefault) {
+        result = [freePlanDefault, ...result];
+        localStorage.setItem("wavora_custom_plans", JSON.stringify(result));
+      }
+    }
+
+    return result;
   } catch (err) {
     return DEFAULT_PLANS;
   }

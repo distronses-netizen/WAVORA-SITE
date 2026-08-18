@@ -22,7 +22,7 @@ export default function App() {
   const [isAnnualPlan, setIsAnnualPlan] = useState(true);
   const [selectedSingleTrackPlan, setSelectedSingleTrackPlan] = useState<"basic" | "pro" | "elite">("pro");
 
-  // Route resolver helper supporting paths, hashes (#/free, #free), and query params (?page=free)
+  // Route resolver helper supporting paths, hashes (#/free, #free), and query params (?page=free, ?form=free)
   const resolveRoute = (): "home" | "admin" | "single-track-distribute" | "free-distribution" => {
     const path = window.location.pathname.toLowerCase();
     const hash = window.location.hash.toLowerCase();
@@ -60,6 +60,18 @@ export default function App() {
 
   // Client-side Router State (Instant synchronous resolution on initial mount)
   const [currentRoute, setCurrentRoute] = useState<"home" | "admin" | "single-track-distribute" | "free-distribution">(resolveRoute);
+
+  // Auto-open application modal if direct link /apply or ?form=apply is accessed
+  useEffect(() => {
+    const path = window.location.pathname.toLowerCase();
+    const hash = window.location.hash.toLowerCase();
+    const search = new URLSearchParams(window.location.search);
+    const pageParam = (search.get("page") || search.get("form") || search.get("view") || "").toLowerCase();
+
+    if (path === "/apply" || hash === "#apply" || hash === "#/apply" || pageParam === "apply" || pageParam === "application") {
+      setModalOpen(true);
+    }
+  }, []);
 
   // Sync promotional pricing offers from Supabase database globally on launch
   useEffect(() => {

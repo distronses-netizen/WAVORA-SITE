@@ -9,7 +9,7 @@ import {
   LogOut, ArrowLeft, Mail, Phone, User, Calendar, CreditCard, Filter, 
   Check, X, Trash2, ArrowUpDown, Sparkles, RefreshCw, Send, ShieldAlert,
   ExternalLink, Tag, Edit, Percent, AlertCircle, Music, Layers, Download, Image, Copy, Instagram,
-  Plus, CheckSquare, Square, Eye, EyeOff, Sliders, ToggleLeft, ToggleRight
+  Plus, CheckSquare, Square, Eye, EyeOff, Sliders, ToggleLeft, ToggleRight, Maximize2, Minimize2
 } from "lucide-react";
 import Logo from "./Logo";
 import { 
@@ -23,7 +23,10 @@ import {
   togglePlanActive,
   deletePlan,
   resetPlansToDefault,
-  AVAILABLE_PLAN_FEATURES
+  AVAILABLE_PLAN_FEATURES,
+  getStoredFeatures,
+  addFeatureToChecklist,
+  removeFeatureFromChecklist
 } from "../lib/pricing";
 import { PricingPlan } from "../types";
 import { supabase } from "../lib/supabase";
@@ -261,6 +264,7 @@ VALUES ('receipts', 'receipts', true)
 ON CONFLICT (id) DO NOTHING;
 
 -- Storage Policies for 'single-releases'
+DROP POLICY IF EXISTS wavora_storage_singles ON storage.objects;
 DROP POLICY IF EXISTS wavora_storage_select_single_releases ON storage.objects;
 DROP POLICY IF EXISTS wavora_storage_insert_single_releases ON storage.objects;
 DROP POLICY IF EXISTS wavora_storage_update_single_releases ON storage.objects;
@@ -272,6 +276,7 @@ CREATE POLICY wavora_storage_update_single_releases ON storage.objects FOR UPDAT
 CREATE POLICY wavora_storage_delete_single_releases ON storage.objects FOR DELETE USING (bucket_id = 'single-releases');
 
 -- Storage Policies for 'receipts'
+DROP POLICY IF EXISTS wavora_storage_receipts ON storage.objects;
 DROP POLICY IF EXISTS wavora_storage_select_receipts ON storage.objects;
 DROP POLICY IF EXISTS wavora_storage_insert_receipts ON storage.objects;
 DROP POLICY IF EXISTS wavora_storage_update_receipts ON storage.objects;
@@ -401,15 +406,17 @@ export default function AdminPanel({ onBackToMain }: AdminPanelProps) {
   // Core Data State
   const [applications, setApplications] = useState<any[]>([]);
   const [selectedApp, setSelectedApp] = useState<any | null>(null);
-  const [activeTab, setActiveTab] = useState<"submissions" | "offers" | "free-submissions" | "single-releases" | "plans">("submissions");
+  const [isFullScreenDetails, setIsFullScreenDetails] = useState(false);
+  const [activeTab, setActiveTab] = useState<"submissions" | "free-submissions" | "single-releases" | "plans">("submissions");
   const [offers, setOffers] = useState(() => getStoredOffers());
 
   // Plan Management State
   const [plansList, setPlansList] = useState<PricingPlan[]>(() => getStoredPlans());
-  const [planFilter, setPlanFilter] = useState<"all" | "annual" | "single" | "active" | "inactive">("all");
+  const [planFilter, setPlanFilter] = useState<"all" | "annual" | "single" | "free" | "active" | "inactive">("all");
   const [editingPlan, setEditingPlan] = useState<PricingPlan | null>(null);
   const [isCreatingPlan, setIsCreatingPlan] = useState(false);
   const [planModalOpen, setPlanModalOpen] = useState(false);
+  const [availableFeatures, setAvailableFeatures] = useState<string[]>(() => getStoredFeatures());
   const [planForm, setPlanForm] = useState<Partial<PricingPlan>>({
     id: "",
     name: "",
@@ -1038,6 +1045,8 @@ ${single.lyrics || 'No associated lyrics provided.'}
   const handleOpenNewPlan = () => {
     setIsCreatingPlan(true);
     setEditingPlan(null);
+    const freshFeatures = getStoredFeatures();
+    setAvailableFeatures(freshFeatures);
     setPlanForm({
       id: `custom-plan-${Date.now()}`,
       name: "",
@@ -1050,10 +1059,9 @@ ${single.lyrics || 'No associated lyrics provided.'}
       popular: false,
       isActive: true,
       features: [
-        AVAILABLE_PLAN_FEATURES[0],
-        AVAILABLE_PLAN_FEATURES[1],
-        AVAILABLE_PLAN_FEATURES[5],
-        AVAILABLE_PLAN_FEATURES[8]
+        freshFeatures[0] || "Distribute to 150+ digital streaming platforms",
+        freshFeatures[1] || "80% royalty split to absolute artist",
+        freshFeatures[3] || "Standard support via WhatsApp, call & email"
       ],
       ctaText: "Apply for Distribution",
       isCustom: true
@@ -1065,6 +1073,7 @@ ${single.lyrics || 'No associated lyrics provided.'}
   const handleOpenEditPlan = (plan: PricingPlan) => {
     setIsCreatingPlan(false);
     setEditingPlan(plan);
+    setAvailableFeatures(getStoredFeatures());
     setPlanForm({
       ...plan,
       features: [...plan.features]
@@ -1089,7 +1098,7 @@ ${single.lyrics || 'No associated lyrics provided.'}
 
     let planId = planForm.id;
     if (!planId || planId.trim() === "") {
-      const prefix = planForm.planType === "single" ? "single-" : "";
+      const prefix = planForm.planType === "single" ? "single-" : planForm.planType === "free" ? "free-" : "";
       const slug = planForm.name.toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-");
       planId = `${prefix}${slug}-${Date.now().toString().slice(-4)}`;
     }
@@ -1100,15 +1109,15 @@ ${single.lyrics || 'No associated lyrics provided.'}
       basePrice: Number(planForm.basePrice),
       offerPrice: planForm.offerPrice !== null && planForm.offerPrice !== undefined && planForm.offerPrice > 0 ? Number(planForm.offerPrice) : null,
       offerLabel: planForm.offerLabel?.trim() || "",
-      period: planForm.period || (planForm.planType === "single" ? "one-time release" : "year"),
+      period: planForm.period || (planForm.planType === "free" ? "forever" : planForm.planType === "single" ? "one-time release" : "year"),
       planType: planForm.planType || "annual",
       description: planForm.description?.trim() || "",
       popular: Boolean(planForm.popular),
       isActive: planForm.isActive !== false,
       features: planForm.features || [],
-      ctaText: planForm.ctaText?.trim() || (planForm.planType === "single" ? "Launch Single Track" : "Apply for Distribution"),
+      ctaText: planForm.ctaText?.trim() || (planForm.planType === "free" ? "Apply for Free" : planForm.planType === "single" ? "Launch Single Track" : "Apply for Distribution"),
       isCustom: planForm.isCustom ?? true,
-      accent: planForm.accent || (planForm.planType === "single" ? "border-cyan-500/30 hover:border-cyan-500/50 bg-cyan-950/15" : "border-purple-500/40 hover:border-purple-500/60 bg-purple-950/20")
+      accent: planForm.accent || (planForm.planType === "free" ? "border-emerald-500/40 hover:border-emerald-500/60 bg-emerald-950/20" : planForm.planType === "single" ? "border-cyan-500/30 hover:border-cyan-500/50 bg-cyan-950/15" : "border-purple-500/40 hover:border-purple-500/60 bg-purple-950/20")
     };
 
     saveOrUpdatePlan(planToSave);
@@ -1128,7 +1137,7 @@ ${single.lyrics || 'No associated lyrics provided.'}
   };
 
   const handleResetPlans = () => {
-    if (confirm("Reset all plans back to the default Wavora catalog (Basic, Pro, Elite)? This will reset custom additions.")) {
+    if (confirm("Reset all plans back to default Wavora catalog (including Free, Basic, Pro, Elite)?")) {
       resetPlansToDefault();
       setPlansList(getStoredPlans());
       setPlanActionMessage("All plans reset to platform defaults.");
@@ -1151,9 +1160,12 @@ ${single.lyrics || 'No associated lyrics provided.'}
     }
   };
 
-  const handleAddCustomFeatureToPlan = () => {
+  const handleAddNewChecklistItem = () => {
     if (!customFeatureText.trim()) return;
     const trimmed = customFeatureText.trim();
+    const updatedFeatures = addFeatureToChecklist(trimmed);
+    setAvailableFeatures(updatedFeatures);
+
     const current = planForm.features || [];
     if (!current.includes(trimmed)) {
       setPlanForm(prev => ({
@@ -1162,6 +1174,18 @@ ${single.lyrics || 'No associated lyrics provided.'}
       }));
     }
     setCustomFeatureText("");
+  };
+
+  const handleRemoveChecklistItem = (featureToRemove: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (confirm(`Delete "${featureToRemove}" from master feature checklist?`)) {
+      const updated = removeFeatureFromChecklist(featureToRemove);
+      setAvailableFeatures(updated);
+      setPlanForm(prev => ({
+        ...prev,
+        features: (prev.features || []).filter(f => f !== featureToRemove)
+      }));
+    }
   };
 
   // Reset to default seed data of 4 mock items + clear localStorage overrides
@@ -1662,17 +1686,6 @@ ${single.lyrics || 'No associated lyrics provided.'}
             <Layers className="h-3.5 w-3.5 text-emerald-400" />
             Plans & Features ({plansList.filter(p => p.isActive !== false).length}/{plansList.length} Active)
           </button>
-          <button
-            onClick={() => setActiveTab("offers")}
-            className={`flex-1 min-w-[120px] py-2 px-4 rounded-lg text-[10px] font-extrabold uppercase tracking-widest transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 ${
-              activeTab === "offers"
-                ? "bg-white text-black font-black shadow-lg text-opacity-90"
-                : "text-gray-400 hover:text-white"
-            }`}
-          >
-            <Tag className="h-3.5 w-3.5 text-purple-400" />
-            Manage Plan Offers
-          </button>
         </div>
 
         {activeTab === "submissions" ? (
@@ -1876,10 +1889,14 @@ ${single.lyrics || 'No associated lyrics provided.'}
           </div>
         </div>
 
-        {/* Column 2: Selected Application Details Panel - Span 5 */}
-        <div className="lg:col-span-5 bg-[#0B0B0F] border border-white/10 rounded-2xl p-4 sm:p-5 lg:p-6 shadow-[0_15px_30px_rgba(0,0,0,0.4)] flex flex-col justify-between" id="selected-application-detail-card">
+        {/* Column 2: Selected Application Details Panel - Span 5 or Full Screen Modal */}
+        <div className={
+          isFullScreenDetails 
+            ? "fixed inset-0 z-50 p-6 sm:p-10 bg-[#07070A]/95 backdrop-blur-2xl overflow-y-auto flex flex-col justify-between w-full h-full shadow-2xl"
+            : "lg:col-span-5 bg-[#0B0B0F] border border-white/10 rounded-2xl p-4 sm:p-5 lg:p-6 shadow-[0_15px_30px_rgba(0,0,0,0.4)] flex flex-col justify-between"
+        } id="selected-application-detail-card">
           {selectedApp ? (
-            <div className="flex flex-col h-full justify-between gap-6">
+            <div className="flex flex-col h-full justify-between gap-6 max-w-5xl mx-auto w-full">
               
               {/* Card top branding/header */}
               <div className="space-y-4">
@@ -1890,7 +1907,24 @@ ${single.lyrics || 'No associated lyrics provided.'}
                       {selectedApp.stageName}
                     </h3>
                   </div>
-                  <div className="flex gap-1">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => setIsFullScreenDetails(!isFullScreenDetails)}
+                      className="px-2.5 py-1.5 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/20 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1"
+                      title={isFullScreenDetails ? "Exit Full Screen" : "Expand Full Screen on Desktop/Laptop"}
+                    >
+                      {isFullScreenDetails ? (
+                        <>
+                          <Minimize2 className="h-3.5 w-3.5 text-purple-400" />
+                          Exit Full Screen
+                        </>
+                      ) : (
+                        <>
+                          <Maximize2 className="h-3.5 w-3.5 text-purple-400" />
+                          Full Screen View
+                        </>
+                      )}
+                    </button>
                     <button
                       onClick={() => deleteApp(selectedApp.id)}
                       className="p-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 hover:border-red-500/30 rounded-lg transition-colors cursor-pointer"
@@ -2514,10 +2548,14 @@ ${single.lyrics || 'No associated lyrics provided.'}
               </div>
             </div>
 
-            {/* Column 2: Details Display - Span 5 */}
-            <div className="lg:col-span-12 xl:col-span-5 bg-[#0B0B0F] border border-white/10 rounded-2xl p-5 shadow-[0_15px_30px_rgba(0,0,0,0.4)] flex flex-col h-full min-h-[500px]" id="single-release-detail-column">
+            {/* Column 2: Details Display - Span 5 or Full Screen Modal */}
+            <div className={
+              isFullScreenDetails
+                ? "fixed inset-0 z-50 p-6 sm:p-10 bg-[#07070A]/95 backdrop-blur-2xl overflow-y-auto flex flex-col justify-between w-full h-full shadow-2xl"
+                : "lg:col-span-12 xl:col-span-5 bg-[#0B0B0F] border border-white/10 rounded-2xl p-5 shadow-[0_15px_30px_rgba(0,0,0,0.4)] flex flex-col h-full min-h-[500px]"
+            } id="single-release-detail-column">
               {selectedSingleRelease ? (
-                <div className="flex-1 flex flex-col justify-between h-full space-y-6">
+                <div className="flex-1 flex flex-col justify-between h-full space-y-6 max-w-5xl mx-auto w-full">
                   <div className="space-y-5">
                     {/* Header title */}
                     <div className="flex items-center justify-between border-b border-white/5 pb-4">
@@ -2532,6 +2570,23 @@ ${single.lyrics || 'No associated lyrics provided.'}
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          onClick={() => setIsFullScreenDetails(!isFullScreenDetails)}
+                          className="px-2.5 py-1.5 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/20 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1"
+                          title={isFullScreenDetails ? "Exit Full Screen" : "Expand Full Screen on Desktop/Laptop"}
+                        >
+                          {isFullScreenDetails ? (
+                            <>
+                              <Minimize2 className="h-3.5 w-3.5 text-purple-400" />
+                              Exit Full Screen
+                            </>
+                          ) : (
+                            <>
+                              <Maximize2 className="h-3.5 w-3.5 text-purple-400" />
+                              Full Screen View
+                            </>
+                          )}
+                        </button>
                         <button
                           onClick={() => copyReleaseDetailsToClipboard(selectedSingleRelease)}
                           className={`px-2.5 py-1.5 text-[9px] uppercase font-bold tracking-wider rounded-xl transition-all cursor-pointer flex items-center gap-1 border ${
@@ -3005,7 +3060,8 @@ ${single.lyrics || 'No associated lyrics provided.'}
                 {(
                   [
                     { id: "all", label: `All Plans (${plansList.length})` },
-                    { id: "annual", label: `Annual (${plansList.filter(p => p.planType !== "single").length})` },
+                    { id: "free", label: `Free Plan (${plansList.filter(p => p.planType === "free" || p.id === "free").length})` },
+                    { id: "annual", label: `Annual (${plansList.filter(p => p.planType === "annual").length})` },
                     { id: "single", label: `Single Tracks (${plansList.filter(p => p.planType === "single").length})` },
                     { id: "active", label: `Active Live (${plansList.filter(p => p.isActive !== false).length})` },
                     { id: "inactive", label: `Inactive Hidden (${plansList.filter(p => p.isActive === false).length})` },
@@ -3029,7 +3085,8 @@ ${single.lyrics || 'No associated lyrics provided.'}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {plansList
                   .filter(plan => {
-                    if (planFilter === "annual") return plan.planType !== "single";
+                    if (planFilter === "free") return plan.planType === "free" || plan.id === "free";
+                    if (planFilter === "annual") return plan.planType === "annual";
                     if (planFilter === "single") return plan.planType === "single";
                     if (planFilter === "active") return plan.isActive !== false;
                     if (planFilter === "inactive") return plan.isActive === false;
@@ -3039,13 +3096,16 @@ ${single.lyrics || 'No associated lyrics provided.'}
                     const isPlanActive = plan.isActive !== false;
                     const priceDetails = getPlanPriceDetails(plan.id, plan.basePrice);
                     const isSingleType = plan.planType === "single";
+                    const isFreeType = plan.planType === "free" || plan.id === "free";
 
                     return (
                       <div
                         key={plan.id}
                         className={`rounded-2xl border p-5 flex flex-col justify-between transition-all relative ${
                           isPlanActive
-                            ? isSingleType
+                            ? isFreeType
+                              ? "bg-emerald-950/20 border-emerald-500/40 hover:border-emerald-500/60 shadow-[0_10px_25px_rgba(16,185,129,0.1)]"
+                              : isSingleType
                               ? "bg-cyan-950/15 border-cyan-500/30 hover:border-cyan-500/50"
                               : "bg-[#111116] border-purple-500/25 hover:border-purple-500/45 shadow-[0_10px_25px_rgba(0,0,0,0.3)]"
                             : "bg-red-950/10 border-red-500/20 opacity-75 hover:opacity-100"
@@ -3056,11 +3116,13 @@ ${single.lyrics || 'No associated lyrics provided.'}
                           <div className="flex items-center justify-between gap-2 mb-3">
                             <div className="flex items-center gap-1.5">
                               <span className={`text-[9px] font-mono uppercase px-2 py-0.5 rounded font-black tracking-wider border ${
-                                isSingleType 
+                                isFreeType
+                                  ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                                  : isSingleType 
                                   ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/20" 
                                   : "bg-purple-500/10 text-purple-400 border-purple-500/20"
                               }`}>
-                                {isSingleType ? "Single Track" : "Annual Plan"}
+                                {isFreeType ? "100% Free Plan" : isSingleType ? "Single Track" : "Annual Plan"}
                               </span>
                               {plan.popular && (
                                 <span className="text-[9px] font-mono uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold border border-amber-500/30">
@@ -3091,7 +3153,11 @@ ${single.lyrics || 'No associated lyrics provided.'}
                           {/* Price Tag Display */}
                           <div className="mt-3 p-3 rounded-xl bg-black/40 border border-white/5">
                             <div className="flex items-baseline gap-2">
-                              {priceDetails.hasOffer ? (
+                              {isFreeType ? (
+                                <span className="text-lg font-black text-emerald-400 font-mono">
+                                  ₹0 FREE
+                                </span>
+                              ) : priceDetails.hasOffer ? (
                                 <>
                                   <span className="text-lg font-black text-white font-mono">
                                     ₹{priceDetails.finalPrice}
@@ -3109,7 +3175,7 @@ ${single.lyrics || 'No associated lyrics provided.'}
                                 </span>
                               )}
                               <span className="text-[10px] text-gray-400 font-mono">
-                                /{plan.period || (isSingleType ? "release" : "year")}
+                                /{plan.period || (isFreeType ? "forever" : isSingleType ? "release" : "year")}
                               </span>
                             </div>
                             {plan.description && (
@@ -3192,164 +3258,7 @@ ${single.lyrics || 'No associated lyrics provided.'}
               </div>
             </div>
           </div>
-        ) : (
-          <div className="lg:col-span-12 bg-[#0B0B0F]/90 border border-white/10 rounded-2xl p-6 sm:p-8 shadow-[0_15px_30px_rgba(0,0,0,0.4)] space-y-8" id="admin-offers-panel">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/5 pb-6 gap-4">
-                <div>
-                  <h3 className="text-sm font-extrabold text-white tracking-wider uppercase flex items-center gap-2 font-mono">
-                    <Tag className="h-4 w-4 text-purple-400" />
-                    DYNAMIC PROMOTIONAL OFFERS MANAGER
-                  </h3>
-                  <p className="text-xs text-gray-400 mt-1 font-medium leading-relaxed">
-                    Offer custom promotional prices on plans. Base prices remain unchanged, but if configured, the main price gets crossed-out (line-through), and the promotional offer is displayed with a dynamic percentage cut calculation across Wavora Live.
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleClearOffers}
-                    className="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 hover:border-red-500/30 rounded-xl text-[10px] font-extrabold uppercase tracking-widest transition-all cursor-pointer flex items-center gap-1.5"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    Reset Normal Prices
-                  </button>
-                </div>
-              </div>
-
-              {/* 3-Plan Cards Row */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {(["basic", "pro", "elite"] as const).map((planId) => {
-                  const baseInfo = BASE_PRICES[planId];
-                  const activeOffer = offers[planId] || { planId, annualOfferPrice: null, oneTimeOfferPrice: null, offerLabel: "" };
-
-                  const annualBase = baseInfo.annual;
-                  const annualNew = activeOffer.annualOfferPrice;
-                  const annualCutPercent = annualNew && annualNew < annualBase ? Math.round(((annualBase - annualNew) / annualBase) * 100) : 0;
-
-                  let displayName = "Pro Artist Plan";
-                  let planColor = "border-purple-500/25 bg-purple-950/10 text-purple-300";
-                  if (planId === "basic") {
-                    displayName = "Basic Plan";
-                    planColor = "border-white/10 bg-neutral-900/30 text-gray-300";
-                  } else if (planId === "elite") {
-                    displayName = "Elite Label Plan";
-                    planColor = "border-cyan-500/20 bg-cyan-950/10 text-cyan-300";
-                  }
-
-                  return (
-                    <div key={planId} className={`rounded-xl border p-5 flex flex-col justify-between space-y-6 ${planColor}`} id={`config-card-${planId}`}>
-                      {/* Header */}
-                      <div>
-                        <span className="text-[9px] font-mono tracking-widest text-gray-500 uppercase font-black block">PLAN TARGET</span>
-                        <h4 className="text-sm font-extrabold text-white uppercase tracking-tight mt-1">{displayName}</h4>
-                      </div>
-
-                      <div className="space-y-4">
-                        {/* Annual Custom Pricing */}
-                        <div className="space-y-1.5 p-3 rounded-lg bg-black/40 border border-white/5">
-                          <div className="flex justify-between items-center">
-                            <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider font-mono">Annual Billing Offer</span>
-                            <span className="text-[10px] text-gray-500 font-mono">Base: ₹{annualBase}/yr</span>
-                          </div>
-                          <div className="flex items-center gap-2 mt-1">
-                            <div className="text-white text-xs font-mono font-bold bg-[#0B0B0F] border border-white/10 px-2 py-1.5 rounded-lg select-none">₹</div>
-                            <input
-                              type="number"
-                              min="1"
-                              max={annualBase - 1}
-                              placeholder="Promo price (e.g. 299)"
-                              value={annualNew !== null && annualNew !== undefined ? annualNew : ""}
-                              onChange={(e) => {
-                                const val = e.target.value === "" ? null : Number(e.target.value);
-                                const updated = {
-                                  ...offers,
-                                  [planId]: { ...activeOffer, annualOfferPrice: val }
-                                };
-                                handleSaveOffers(updated);
-                              }}
-                              className="flex-grow bg-[#050507] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500"
-                            />
-                          </div>
-                          {annualCutPercent > 0 ? (
-                            <p className="text-[9px] text-emerald-400 font-bold tracking-wider mt-1 uppercase flex items-center gap-1">
-                              <Percent className="h-3 w-3" /> Resulting Discount: {annualCutPercent}% OFF
-                            </p>
-                          ) : (
-                            <p className="text-[8px] text-gray-500 mt-1">Normal pricing applies. Enter value less than ₹{annualBase} to apply offer cut.</p>
-                          )}
-                        </div>
-
-                        {/* One-Time Setup Custom Pricing */}
-                        <div className="space-y-1.5 p-3 rounded-lg bg-black/40 border border-white/5">
-                          <div className="flex justify-between items-center">
-                            <span className="text-[9px] font-bold text-cyan-400 uppercase tracking-wider font-mono">One-Time Billing Offer</span>
-                            <span className="text-[10px] text-gray-500 font-mono">Base: ₹{baseInfo.oneTime}/release</span>
-                          </div>
-                          <div className="flex items-center gap-2 mt-1">
-                            <div className="text-white text-xs font-mono font-bold bg-[#0B0B0F] border border-white/10 px-2 py-1.5 rounded-lg select-none">₹</div>
-                            <input
-                              type="number"
-                              min="1"
-                              max={baseInfo.oneTime - 1}
-                              placeholder="Promo price (e.g. 19)"
-                              value={activeOffer.oneTimeOfferPrice !== null && activeOffer.oneTimeOfferPrice !== undefined ? activeOffer.oneTimeOfferPrice : ""}
-                              onChange={(e) => {
-                                const val = e.target.value === "" ? null : Number(e.target.value);
-                                const updated = {
-                                  ...offers,
-                                  [planId]: { ...activeOffer, oneTimeOfferPrice: val }
-                                };
-                                handleSaveOffers(updated);
-                              }}
-                              className="flex-grow bg-[#050507] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-                            />
-                          </div>
-                          {(activeOffer.oneTimeOfferPrice !== null && activeOffer.oneTimeOfferPrice !== undefined && activeOffer.oneTimeOfferPrice < baseInfo.oneTime) ? (
-                            <p className="text-[9px] text-emerald-400 font-bold tracking-wider mt-1 uppercase flex items-center gap-1">
-                              <Percent className="h-3 w-3" /> Resulting Discount: {Math.round(((baseInfo.oneTime - activeOffer.oneTimeOfferPrice) / baseInfo.oneTime) * 100)}% OFF
-                            </p>
-                          ) : (
-                            <p className="text-[8px] text-gray-500 mt-1">Normal pricing applies. Enter value less than ₹{baseInfo.oneTime} to apply offer cut.</p>
-                          )}
-                        </div>
-
-                        {/* Offer label Tagline */}
-                        <div className="space-y-1">
-                          <label className="text-[9px] font-bold text-gray-500 uppercase tracking-widest font-mono">Promotional Tag Description</label>
-                          <input
-                            type="text"
-                            placeholder="e.g. Golden Festival Deal!"
-                            value={activeOffer.offerLabel || ""}
-                            onChange={(e) => {
-                              const updated = {
-                                ...offers,
-                                [planId]: { ...activeOffer, offerLabel: e.target.value }
-                              };
-                              handleSaveOffers(updated);
-                            }}
-                            className="w-full bg-[#050507] border border-white/15 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="pt-2.5 border-t border-white/5 flex items-center justify-between text-[10px] text-gray-500 font-mono">
-                        <span>Instant sync active</span>
-                        <div className="flex h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" title="Configured & active in dashboard" />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Bottom Note guide block */}
-              <div className="p-4 rounded-xl bg-purple-500/5 border border-purple-500/20 text-xs text-purple-300 leading-relaxed flex items-center gap-3">
-                <Sparkles className="h-5 w-5 shrink-0 text-purple-400" />
-                <span>
-                  <strong>System Information:</strong> Changes are published instantly in real-time. Landing plan tables, applicant submission forms, and pricing calculators will immediately process users with these active configurations.
-                </span>
-              </div>
-            </div>
-        )}
+        ) : null}
       </div>
 
       {/* PLAN CREATION & FEATURE-TICKING MODAL */}
@@ -3364,7 +3273,7 @@ ${single.lyrics || 'No associated lyrics provided.'}
                   {isCreatingPlan ? "Add New Distribution Plan" : `Edit Plan: ${editingPlan?.name}`}
                 </h3>
                 <p className="text-xs text-gray-400 mt-0.5">
-                  Configure plan pricing, plan type, and check/uncheck deliverables.
+                  Configure plan pricing, plan model (Free/Annual/Single), and customize feature checklist.
                 </p>
               </div>
               <button
@@ -3400,23 +3309,26 @@ ${single.lyrics || 'No associated lyrics provided.'}
                   <select
                     value={planForm.planType || "annual"}
                     onChange={(e) => {
-                      const newType = e.target.value as "annual" | "single";
+                      const newType = e.target.value as "annual" | "single" | "free";
                       setPlanForm(prev => ({
                         ...prev,
                         planType: newType,
-                        period: newType === "single" ? "one-time release" : "year",
-                        ctaText: newType === "single" ? "Launch Single Track" : "Apply for Distribution"
+                        period: newType === "free" ? "forever" : newType === "single" ? "one-time release" : "year",
+                        ctaText: newType === "free" ? "Apply for Free" : newType === "single" ? "Launch Single Track" : "Apply for Distribution",
+                        basePrice: newType === "free" ? 0 : (prev.basePrice || 999),
+                        offerPrice: newType === "free" ? 0 : prev.offerPrice
                       }));
                     }}
                     className="w-full bg-[#050507] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-purple-500 font-medium"
                   >
                     <option value="annual">Annual Subscription (Recurring)</option>
                     <option value="single">Single Track Release (One-Time)</option>
+                    <option value="free">Free Distribution (100% Free)</option>
                   </select>
                 </div>
               </div>
 
-              {/* Row 2: Base Price, Offer Price, Offer Tag */}
+              {/* Row 2: Base Price, Offer Price, Period */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider font-mono">
@@ -3452,7 +3364,7 @@ ${single.lyrics || 'No associated lyrics provided.'}
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. year, release"
+                    placeholder="e.g. year, release, forever"
                     value={planForm.period || ""}
                     onChange={(e) => setPlanForm(prev => ({ ...prev, period: e.target.value }))}
                     className="w-full bg-[#050507] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500"
@@ -3460,7 +3372,7 @@ ${single.lyrics || 'No associated lyrics provided.'}
                 </div>
               </div>
 
-              {/* Row 3: Description & Options */}
+              {/* Description */}
               <div className="space-y-1.5">
                 <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider font-mono">
                   Plan Description
@@ -3503,7 +3415,7 @@ ${single.lyrics || 'No associated lyrics provided.'}
                 </label>
               </div>
 
-              {/* FEATURE CHECKLIST (TICK/UNTICK DELIVERABLES) */}
+              {/* DYNAMIC FEATURE CHECKLIST BUILDER */}
               <div className="space-y-3 pt-2 border-t border-white/10">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
@@ -3512,14 +3424,14 @@ ${single.lyrics || 'No associated lyrics provided.'}
                       Plan Features Checklist ({planForm.features?.length || 0} Enabled)
                     </label>
                     <p className="text-[10px] text-gray-400">
-                      Tick/untick features to include or remove them from this plan.
+                      Tick/untick features to include them in this plan, or add custom deliverables below.
                     </p>
                   </div>
 
                   {/* Feature Search Box */}
                   <input
                     type="text"
-                    placeholder="Filter features..."
+                    placeholder="Search features..."
                     value={planSearchFeature}
                     onChange={(e) => setPlanSearchFeature(e.target.value)}
                     className="bg-[#050507] border border-white/10 rounded-lg px-2.5 py-1 text-[11px] text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500 w-full sm:w-48"
@@ -3528,7 +3440,7 @@ ${single.lyrics || 'No associated lyrics provided.'}
 
                 {/* Checklist Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto p-3 rounded-xl bg-black/40 border border-white/5">
-                  {AVAILABLE_PLAN_FEATURES
+                  {availableFeatures
                     .filter(feat => !planSearchFeature || feat.toLowerCase().includes(planSearchFeature.toLowerCase()))
                     .map((feature, idx) => {
                       const isChecked = (planForm.features || []).includes(feature);
@@ -3536,49 +3448,65 @@ ${single.lyrics || 'No associated lyrics provided.'}
                         <div
                           key={idx}
                           onClick={() => handleToggleFeatureInPlan(feature)}
-                          className={`p-2.5 rounded-lg border flex items-start gap-2.5 cursor-pointer transition-all ${
+                          className={`p-2.5 rounded-lg border flex items-start justify-between gap-2 cursor-pointer transition-all ${
                             isChecked
                               ? "bg-purple-950/20 border-purple-500/40 text-white"
                               : "bg-[#050507] border-white/5 text-gray-400 hover:text-gray-200 hover:border-white/15"
                           }`}
                         >
-                          <div className="mt-0.5 shrink-0">
-                            {isChecked ? (
-                              <CheckSquare className="h-3.5 w-3.5 text-purple-400" />
-                            ) : (
-                              <Square className="h-3.5 w-3.5 text-gray-600" />
-                            )}
+                          <div className="flex items-start gap-2.5">
+                            <div className="mt-0.5 shrink-0">
+                              {isChecked ? (
+                                <CheckSquare className="h-3.5 w-3.5 text-purple-400" />
+                              ) : (
+                                <Square className="h-3.5 w-3.5 text-gray-600" />
+                              )}
+                            </div>
+                            <span className="text-[11px] leading-tight select-none">
+                              {feature}
+                            </span>
                           </div>
-                          <span className="text-[11px] leading-tight select-none">
-                            {feature}
-                          </span>
+
+                          <button
+                            type="button"
+                            onClick={(e) => handleRemoveChecklistItem(feature, e)}
+                            className="p-1 text-gray-600 hover:text-red-400 rounded transition-colors shrink-0"
+                            title="Remove from master checklist"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
                         </div>
                       );
                     })}
                 </div>
 
-                {/* Add Custom Feature Row */}
-                <div className="flex gap-2 pt-1">
-                  <input
-                    type="text"
-                    placeholder="Type custom feature to add..."
-                    value={customFeatureText}
-                    onChange={(e) => setCustomFeatureText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddCustomFeatureToPlan();
-                      }
-                    }}
-                    className="flex-1 bg-[#050507] border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddCustomFeatureToPlan}
-                    className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
-                  >
-                    + Add Feature
-                  </button>
+                {/* Add Custom Feature to Checklist Row */}
+                <div className="p-3 rounded-xl bg-purple-950/20 border border-purple-500/20 space-y-2">
+                  <span className="text-[10px] font-bold text-purple-300 uppercase tracking-widest font-mono block">
+                    + Add New Custom Feature to Checklist
+                  </span>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="e.g. Free Dolby Atmos Mastering Check..."
+                      value={customFeatureText}
+                      onChange={(e) => setCustomFeatureText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddNewChecklistItem();
+                        }
+                      }}
+                      className="flex-1 bg-[#050507] border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddNewChecklistItem}
+                      className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 shadow-lg"
+                    >
+                      + Add to Checklist
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
