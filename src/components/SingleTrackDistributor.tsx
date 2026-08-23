@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { supabase } from "../lib/supabase";
+import { getPlanPriceDetails, getStoredPlans, syncOffersFromSupabase } from "../lib/pricing";
 
 interface SingleTrackDistributorProps {
   selectedPlanId: "basic" | "pro" | "elite";
@@ -108,16 +109,56 @@ export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }:
   const [copiedMigrationSql, setCopiedMigrationSql] = useState(false);
   const paymentFileInputRef = useRef<HTMLInputElement>(null);
 
-  // Plan Details Map
+  // Dynamic Plans State from Supabase / LocalStorage
+  const [customPlans, setCustomPlans] = useState(() => getStoredPlans());
+
+  useEffect(() => {
+    syncOffersFromSupabase();
+
+    const handlePlansUpdate = () => {
+      setCustomPlans(getStoredPlans());
+    };
+
+    window.addEventListener("wavora_plans_updated", handlePlansUpdate);
+    window.addEventListener("wavora_offers_updated", handlePlansUpdate);
+    return () => {
+      window.removeEventListener("wavora_plans_updated", handlePlansUpdate);
+      window.removeEventListener("wavora_offers_updated", handlePlansUpdate);
+    };
+  }, []);
+
+  // Compute dynamic price details
+  const basicPriceInfo = getPlanPriceDetails("single-basic", false, true);
+  const proPriceInfo = getPlanPriceDetails("single-pro", false, true);
+  const elitePriceInfo = getPlanPriceDetails("single-elite", false, true);
+
+  const basicPlanObj = customPlans.find(p => p.id === "single-basic") || customPlans.find(p => p.id === "basic");
+  const proPlanObj = customPlans.find(p => p.id === "single-pro") || customPlans.find(p => p.id === "pro");
+  const elitePlanObj = customPlans.find(p => p.id === "single-elite") || customPlans.find(p => p.id === "elite");
+
+  const getRoyaltyFromPlan = (planObj: any, defaultRoyalty: string) => {
+    if (!planObj || !planObj.features || !Array.isArray(planObj.features)) return defaultRoyalty;
+    const royaltyFeature = planObj.features.find((f: string) => typeof f === "string" && f.toLowerCase().includes("royalty"));
+    if (royaltyFeature) {
+      const match = royaltyFeature.match(/(\d+%)/);
+      if (match) return match[1];
+    }
+    return defaultRoyalty;
+  };
+
+  // Dynamic Plan Details Catalog
   const plansCatalog = {
     basic: {
-      name: "Basic Single",
-      price: 19,
-      royalty: "80%",
+      name: basicPlanObj?.name || "Basic Single",
+      price: basicPriceInfo.finalPrice,
+      basePrice: basicPriceInfo.basePrice,
+      hasOffer: basicPriceInfo.hasOffer,
+      offerLabel: basicPriceInfo.offerLabel,
+      royalty: getRoyaltyFromPlan(basicPlanObj, "80%"),
       turnaround: "7 days",
       platformsCount: "150+",
       platformsList: ["Spotify", "YouTube Music", "Amazon Music", "Pandora", "Deezer", "And 140+ more..."],
-      features: [
+      features: basicPlanObj?.features || [
         "Core distribution to 150+ streaming stores",
         "80% absolute artist royalties",
         "Wavora general label placeholder",
@@ -127,13 +168,16 @@ export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }:
       color: "border-gray-500/20 bg-gray-950/40 text-gray-400"
     },
     pro: {
-      name: "Pro Single",
-      price: 39,
-      royalty: "90%",
+      name: proPlanObj?.name || "Pro Single",
+      price: proPriceInfo.finalPrice,
+      basePrice: proPriceInfo.basePrice,
+      hasOffer: proPriceInfo.hasOffer,
+      offerLabel: proPriceInfo.offerLabel,
+      royalty: getRoyaltyFromPlan(proPlanObj, "90%"),
       turnaround: "3-5 days",
       platformsCount: 50,
       platformsList: ["Spotify", "YouTube Music", "Amazon Music", "Apple Music", "JioSaavn", "Deezer", "Tidal", "Wynk", "Instagram & TikTok Support"],
-      features: [
+      features: proPlanObj?.features || [
         "Expedited distribution (3-5 days launch)",
         "90% absolute artist royalties",
         "Enhanced audio normalization & metadata syncing",
@@ -143,15 +187,18 @@ export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }:
       color: "border-purple-500/30 bg-purple-950/15 text-purple-400"
     },
     elite: {
-      name: "Elite Single",
-      price: 79,
-      royalty: "100%",
+      name: elitePlanObj?.name || "Elite Single",
+      price: elitePriceInfo.finalPrice,
+      basePrice: elitePriceInfo.basePrice,
+      hasOffer: elitePriceInfo.hasOffer,
+      offerLabel: elitePriceInfo.offerLabel,
+      royalty: getRoyaltyFromPlan(elitePlanObj, "95%"),
       turnaround: "2-3 days",
       platformsCount: 150,
       platformsList: ["All 150+ international stores", "Instant Content ID protection", "Official Artist Channel (OAC) setup", "Airplay playlist placements", "Sina Weibo & Chinese mainland channels boost"],
-      features: [
+      features: elitePlanObj?.features || [
         "Express 24-48 hour publishing",
-        "100% absolute royalties to you",
+        "95% absolute royalties to you",
         "Custom Record Label & Copyright fields",
         "Professional Dolby Atmos spatial audio mastering",
         "Full YouTube Content ID protection coverage"
@@ -696,8 +743,20 @@ export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }:
   };
 
   return (
-    <div className="min-h-screen bg-[#07070A] text-white pt-24 pb-20 px-4 sm:px-6 lg:px-8 font-sans">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+    <div className="min-h-screen bg-[#07070A] text-white pt-24 pb-20 px-4 sm:px-6 lg:px-8 font-sans relative overflow-hidden">
+      {/* Floating Ambient Orbs */}
+      <motion.div
+        animate={{ scale: [1, 1.2, 1], y: [0, -25, 0] }}
+        transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute top-1/4 -right-20 w-[40vw] h-[40vw] rounded-full bg-purple-900/10 blur-[120px] pointer-events-none"
+      />
+      <motion.div
+        animate={{ y: [0, -15, 0], opacity: [0.2, 0.6, 0.2] }}
+        transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute top-36 left-12 w-3 h-3 rounded-full bg-cyan-400/30 blur-xs"
+      />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
         
         {/* Dynamic header stage */}
         <div className="flex flex-col sm:flex-row items-center justify-between border-b border-white/10 pb-6 mb-8 gap-4">
@@ -738,7 +797,7 @@ export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }:
                   planId === "basic" ? "bg-white text-black shadow" : "text-gray-450 hover:text-white"
                 }`}
               >
-                ₹19 Basic
+                ₹{plansCatalog.basic.price} Basic
               </button>
               <button
                 type="button"
@@ -747,7 +806,7 @@ export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }:
                   planId === "pro" ? "bg-white text-black shadow" : "text-gray-450 hover:text-white"
                 }`}
               >
-                ₹39 Pro
+                ₹{plansCatalog.pro.price} Pro
               </button>
               <button
                 type="button"
@@ -756,7 +815,7 @@ export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }:
                   planId === "elite" ? "bg-white text-black shadow" : "text-gray-450 hover:text-white"
                 }`}
               >
-                ₹79 Elite
+                ₹{plansCatalog.elite.price} Elite
               </button>
             </div>
           </div>

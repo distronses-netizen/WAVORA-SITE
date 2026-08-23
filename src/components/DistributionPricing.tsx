@@ -56,17 +56,37 @@ export default function DistributionPricing() {
 
   return (
     <section id="pricing" className="py-24 relative overflow-hidden bg-[#0B0B0F]">
-      {/* Decorative Radial Grid / Circles */}
+      {/* Decorative Radial Grid / Circles & Floating Ambient Particles */}
       <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#0B0B0F] to-transparent pointer-events-none" />
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[60vw] h-[60vw] rounded-full bg-gradient-to-tr from-purple-900/5 to-cyan-900/5 blur-[120px] pointer-events-none" />
+      <motion.div 
+        animate={{ scale: [1, 1.2, 1], y: [0, -25, 0] }}
+        transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[60vw] h-[60vw] rounded-full bg-gradient-to-tr from-purple-900/10 to-cyan-900/10 blur-[120px] pointer-events-none" 
+      />
+
+      {/* Floating Particle Orbs */}
+      <motion.div
+        animate={{ y: [0, -20, 0], opacity: [0.2, 0.7, 0.2] }}
+        transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute top-24 right-1/4 w-3.5 h-3.5 rounded-full bg-purple-400/40 blur-xs shadow-[0_0_12px_#a855f7]"
+      />
+      <motion.div
+        animate={{ y: [0, 25, 0], opacity: [0.3, 0.8, 0.3] }}
+        transition={{ duration: 9, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+        className="absolute bottom-40 left-1/5 w-4 h-4 rounded-full bg-cyan-400/40 blur-xs shadow-[0_0_14px_#22d3ee]"
+      />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* Intro Copy Section */}
         <div className="max-w-3xl mx-auto text-center space-y-4 mb-16" id="pricing-intro">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0B0B0F] border border-white/10 text-neutral-400 text-xs font-semibold uppercase tracking-wider">
+          <motion.div 
+            animate={{ y: [0, -5, 0] }}
+            transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0B0B0F] border border-white/10 text-neutral-300 text-xs font-semibold uppercase tracking-wider shadow-[0_0_15px_rgba(255,255,255,0.03)]"
+          >
             Clear, honest pricing
-          </div>
+          </motion.div>
           <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white font-sans" id="pricing-header">
             Seamless Global Distribution
           </h2>
@@ -76,7 +96,11 @@ export default function DistributionPricing() {
 
           {/* Billing Mode Switcher with robust responsive layout (Annual vs Single Release) */}
           <div className="pt-6 flex justify-center w-full" id="pricing-switcher">
-            <div className="grid grid-cols-2 p-1.5 bg-neutral-900/90 border border-white/10 rounded-2xl gap-2 w-full max-w-xl mx-auto">
+            <motion.div 
+              animate={{ y: [0, -4, 0] }}
+              transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+              className="grid grid-cols-2 p-1.5 bg-neutral-900/90 border border-white/10 rounded-2xl gap-2 w-full max-w-xl mx-auto shadow-xl"
+            >
               <button
                 onClick={() => setPricingMode("annual")}
                 className={`py-3 px-3 sm:px-6 rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer select-none text-center relative ${
@@ -114,7 +138,7 @@ export default function DistributionPricing() {
                   Per Release
                 </span>
               </button>
-            </div>
+            </motion.div>
           </div>
         </div>
 
@@ -123,6 +147,8 @@ export default function DistributionPricing() {
           {activePlans.map((plan, idx) => {
             const isOneTime = pricingMode === "single";
             const priceInfo = getPlanPriceDetails(plan.id, isAnnual, isOneTime);
+            const cardFloatDuration = 5 + (idx % 3);
+            const cardFloatDelay = idx * 0.5;
 
             return (
               <motion.div
@@ -130,18 +156,26 @@ export default function DistributionPricing() {
                 initial={{ opacity: 0, y: 30 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-50px" }}
-                transition={{ duration: 0.5, delay: idx * 0.1 }}
-                whileHover={{ y: -8, scale: 1.02 }}
+                animate={{ y: [0, -8, 0] }}
+                transition={{ 
+                  y: { duration: cardFloatDuration, repeat: Infinity, ease: "easeInOut", delay: cardFloatDelay },
+                  opacity: { duration: 0.5, delay: idx * 0.1 }
+                }}
+                whileHover={{ y: -14, scale: 1.02 }}
                 className={`rounded-2xl border p-8 flex flex-col justify-between transition-all duration-300 relative ${
                   plan.popular 
-                    ? "border-purple-500/80 bg-purple-950/20 backdrop-blur-md shadow-[0_0_50px_rgba(139,92,246,0.2)] md:-translate-y-2 z-10" 
+                    ? "border-purple-500/80 bg-purple-950/20 backdrop-blur-md shadow-[0_0_50px_rgba(139,92,246,0.25)] md:-translate-y-2 z-10" 
                     : "border-white/10 bg-white/5 hover:border-white/30 hover:bg-white/10"
                 }`}
               >
                 {plan.popular && (
-                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-gradient-purple-cyan text-white text-[11px] font-extrabold uppercase tracking-widest flex items-center gap-1.5 shadow-xl whitespace-nowrap border border-white/20">
+                  <motion.div 
+                    animate={{ y: [0, -3, 0] }}
+                    transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
+                    className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-gradient-purple-cyan text-white text-[11px] font-extrabold uppercase tracking-widest flex items-center gap-1.5 shadow-xl whitespace-nowrap border border-white/20"
+                  >
                     <Sparkles className="h-3.5 w-3.5 animate-spin text-cyan-300" /> Most Recommended
-                  </div>
+                  </motion.div>
                 )}
 
                 {/* Plan Metadata */}
@@ -199,7 +233,7 @@ export default function DistributionPricing() {
                 <div className="pt-2">
                   <motion.button
                     type="button"
-                    whileHover={{ scale: 1.03 }}
+                    whileHover={{ scale: 1.03, y: -2 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={(e) => {
                       e.preventDefault();
@@ -224,14 +258,18 @@ export default function DistributionPricing() {
         </div>
 
         {/* Free Distribution Card Banner */}
-        <div className="relative mt-8 mb-20 md:-translate-y-4 max-w-4xl mx-auto rounded-3xl overflow-hidden border border-emerald-500/20 bg-gradient-to-br from-emerald-900/40 via-[#0B0B0F] to-[#0B0B0F] shadow-[0_15px_30px_rgba(16,185,129,0.1)] group">
+        <motion.div 
+          animate={{ y: [0, -6, 0] }}
+          transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+          className="relative mt-8 mb-20 md:-translate-y-4 max-w-4xl mx-auto rounded-3xl overflow-hidden border border-emerald-500/30 bg-gradient-to-br from-emerald-900/40 via-[#0B0B0F] to-[#0B0B0F] shadow-[0_15px_35px_rgba(16,185,129,0.15)] group"
+        >
           <div className="absolute top-0 right-0 p-32 opacity-20 group-hover:opacity-30 transition-opacity pointer-events-none">
             <div className="w-full h-full bg-emerald-500 rounded-full blur-[80px]"></div>
           </div>
           <div className="relative p-6 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-8 z-10">
             <div className="space-y-4 flex-1">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-black uppercase tracking-widest shadow-sm">
-                <Sparkles className="h-3 w-3" />
+                <Sparkles className="h-3 w-3 animate-spin" />
                 Apply For Free
               </div>
               <h3 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Got potential? Distribute <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">for free.</span></h3>
@@ -260,7 +298,9 @@ export default function DistributionPricing() {
             </div>
 
             <div className="shrink-0 w-full md:w-auto">
-              <button
+              <motion.button
+                whileHover={{ scale: 1.05, y: -2 }}
+                whileTap={{ scale: 0.98 }}
                 onClick={(e) => {
                   e.preventDefault();
                   window.dispatchEvent(new CustomEvent("open-free-modal"));
@@ -271,13 +311,13 @@ export default function DistributionPricing() {
                   Apply for Free
                   <Sparkles className="h-4 w-4" />
                 </span>
-              </button>
+              </motion.button>
               <p className="text-[10px] text-center text-gray-500 mt-3 font-medium uppercase tracking-widest leading-relaxed">
                 Open to all artists worldwide
               </p>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* Feature Comparison breakdown table/grid */}
         <div className="mt-16" id="pricing-comparison-table">

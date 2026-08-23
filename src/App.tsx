@@ -16,9 +16,11 @@ import RunningTicker from "./components/RunningTicker";
 import { syncOffersFromSupabase } from "./lib/pricing";
 
 import FreeDistributionPage from "./components/FreeDistributionPage";
+import DashboardModal from "./components/DashboardModal";
 
 export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
+  const [dashboardModalOpen, setDashboardModalOpen] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState("pro");
   const [isAnnualPlan, setIsAnnualPlan] = useState(true);
   const [selectedSingleTrackPlan, setSelectedSingleTrackPlan] = useState<"basic" | "pro" | "elite">("pro");
@@ -62,15 +64,18 @@ export default function App() {
   // Client-side Router State (Instant synchronous resolution on initial mount)
   const [currentRoute, setCurrentRoute] = useState<"home" | "admin" | "single-track-distribute" | "free-distribution">(resolveRoute);
 
-  // Auto-open application modal if direct link /apply or ?form=apply is accessed
+  // Auto-open application or dashboard modal if direct link /apply, /dashboard, etc. is accessed
   useEffect(() => {
     const path = window.location.pathname.toLowerCase();
     const hash = window.location.hash.toLowerCase();
     const search = new URLSearchParams(window.location.search);
-    const pageParam = (search.get("page") || search.get("form") || search.get("view") || "").toLowerCase();
+    const pageParam = (search.get("page") || search.get("form") || search.get("view") || search.get("portal") || "").toLowerCase();
 
     if (path === "/apply" || hash === "#apply" || hash === "#/apply" || pageParam === "apply" || pageParam === "application") {
       setModalOpen(true);
+    }
+    if (path === "/dashboard" || hash === "#dashboard" || hash === "#/dashboard" || pageParam === "dashboard" || search.get("dashboard") === "true") {
+      setDashboardModalOpen(true);
     }
   }, []);
 
@@ -134,6 +139,10 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
+    const handleOpenDashboardModal = () => {
+      setDashboardModalOpen(true);
+    };
+
     const handleOpenSingleTrack = (e: Event) => {
       const customEvent = e as CustomEvent<{ planId?: "basic" | "pro" | "elite" }>;
       const planId = customEvent.detail?.planId || "pro";
@@ -158,12 +167,14 @@ export default function App() {
 
     window.addEventListener("open-apply-modal", handleOpenModal);
     window.addEventListener("open-free-modal", handleOpenFreeModal);
+    window.addEventListener("open-dashboard-modal", handleOpenDashboardModal);
     window.addEventListener("open-single-track-distribute", handleOpenSingleTrack);
     window.addEventListener("open-admin-portal-secret", handleOpenAdminSecret);
     window.addEventListener("keydown", handleKeyDown);
     return () => {
       window.removeEventListener("open-apply-modal", handleOpenModal);
       window.removeEventListener("open-free-modal", handleOpenFreeModal);
+      window.removeEventListener("open-dashboard-modal", handleOpenDashboardModal);
       window.removeEventListener("open-single-track-distribute", handleOpenSingleTrack);
       window.removeEventListener("open-admin-portal-secret", handleOpenAdminSecret);
       window.removeEventListener("keydown", handleKeyDown);
@@ -263,6 +274,12 @@ export default function App() {
         onClose={() => setModalOpen(false)} 
         initialPlanId={selectedPlanId} 
         initialIsAnnual={isAnnualPlan}
+      />
+
+      {/* Artist Dashboard Portal Selector Modal */}
+      <DashboardModal
+        isOpen={dashboardModalOpen}
+        onClose={() => setDashboardModalOpen(false)}
       />
     </div>
   );

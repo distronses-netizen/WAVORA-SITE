@@ -135,8 +135,24 @@ export default function FreeDistributionPage({ onBackToMain }: FreeDistributionP
   };
 
   return (
-    <div className="min-h-screen bg-[#07070A] text-white flex flex-col font-sans relative selection:bg-purple-500/30 selection:text-purple-200">
-      <div className="absolute top-0 left-0 right-0 h-[500px] bg-gradient-to-b from-emerald-900/10 to-transparent pointer-events-none" />
+    <div className="min-h-screen bg-[#07070A] text-white flex flex-col font-sans relative selection:bg-purple-500/30 selection:text-purple-200 overflow-hidden">
+      <motion.div 
+        animate={{ scale: [1, 1.2, 1], y: [0, -20, 0] }}
+        transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute top-0 left-0 right-0 h-[500px] bg-gradient-to-b from-emerald-900/10 to-transparent pointer-events-none" 
+      />
+
+      {/* Ambient Floating Particle Orbs */}
+      <motion.div
+        animate={{ y: [0, -18, 0], opacity: [0.2, 0.7, 0.2] }}
+        transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute top-20 right-1/4 w-3 h-3 rounded-full bg-emerald-400/40 blur-xs shadow-[0_0_12px_#34d399]"
+      />
+      <motion.div
+        animate={{ y: [0, 22, 0], opacity: [0.3, 0.8, 0.3] }}
+        transition={{ duration: 8, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+        className="absolute bottom-24 left-1/5 w-4 h-4 rounded-full bg-cyan-400/40 blur-xs shadow-[0_0_14px_#22d3ee]"
+      />
 
       {/* Basic Navigation Bar */}
       <nav className="fixed top-0 left-0 right-0 h-16 border-b border-white/5 bg-[#07070A]/80 backdrop-blur-md z-40 px-4 sm:px-6 flex items-center justify-between">
@@ -157,7 +173,11 @@ export default function FreeDistributionPage({ onBackToMain }: FreeDistributionP
       <main className="flex-1 flex items-center justify-center pt-24 pb-12 px-4 relative z-10">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
+          animate={{ opacity: 1, y: [0, -6, 0] }}
+          transition={{ 
+            opacity: { duration: 0.5 },
+            y: { duration: 6, repeat: Infinity, ease: "easeInOut" }
+          }}
           className="w-full max-w-2xl bg-[#0B0B0F] rounded-3xl border border-white/10 shadow-[0_0_80px_rgba(16,185,129,0.07)] overflow-hidden flex flex-col"
         >
           <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-400" />

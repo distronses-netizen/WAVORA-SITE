@@ -284,7 +284,12 @@ export function getStoredPlans(): PricingPlan[] {
     if (!result.some(p => p.id === "free")) {
       const freePlanDefault = DEFAULT_PLANS.find(p => p.id === "free");
       if (freePlanDefault) {
-        result = [freePlanDefault, ...result];
+        const fullFreePlan = {
+          ...freePlanDefault,
+          isActive: freePlanDefault.isActive !== false,
+          sortOrder: freePlanDefault.sortOrder ?? 0,
+        };
+        result = [fullFreePlan, ...result];
         localStorage.setItem("wavora_custom_plans", JSON.stringify(result));
       }
     }
@@ -524,7 +529,13 @@ export function getPlanPriceDetails(planId: string, _isAnnual?: boolean, isOneTi
   const plans = getStoredPlans();
   
   // Find matching plan by exact ID or prefixed ID
-  let match = plans.find(p => p.id === planId);
+  let match: PricingPlan | undefined;
+  if (isOneTime) {
+    match = plans.find(p => p.id === `single-${planId}`) || plans.find(p => p.id === planId && p.planType === 'single');
+  }
+  if (!match) {
+    match = plans.find(p => p.id === planId);
+  }
   if (!match && isOneTime) {
     match = plans.find(p => p.id === `single-${planId}`);
   }

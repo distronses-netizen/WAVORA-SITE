@@ -4,7 +4,8 @@
  */
 
 import React, { useState } from "react";
-import { Music, Github, Twitter, Youtube, Instagram, ArrowUp, Mail, Phone, Lock } from "lucide-react";
+import { Github, Twitter, Youtube, Instagram, ArrowUp, Mail, Phone, Lock } from "lucide-react";
+import { motion } from "motion/react";
 import Logo from "./Logo";
 
 export default function Footer() {
@@ -31,18 +32,21 @@ export default function Footer() {
       title: "Services",
       links: [
         { label: "Global Distribution", href: "#pricing" },
+        { label: "Free Distribution", href: "#free", action: "open-free-modal" },
         { label: "Wavora Live Events", href: "#about" }
       ]
     },
     {
       title: "Artist Resources",
       links: [
-        { label: "Royalties Forecast", href: "#DASHBOARD_LINK_PLACEHOLDER" }
+        { label: "Royalties Forecast", href: "#pricing" },
+        { label: "Mastering Studio", href: "https://master.wavora.live", external: true }
       ]
     },
     {
       title: "Platform",
       links: [
+        { label: "Go to Dashboard", href: "#dashboard", action: "open-dashboard-modal" },
         { label: "Distribution Plans", href: "#pricing" },
         { label: "Security & DRM", href: "#" },
         { label: "FAQ Support Desk", href: "#" }
@@ -52,8 +56,18 @@ export default function Footer() {
 
   return (
     <footer id="main-footer" className="bg-[#0B0B0F] border-t border-white/10 pt-20 pb-10 relative overflow-hidden font-sans">
-      {/* Decorative Blur Ambient Sphere */}
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[50vw] h-[20vw] bg-purple-950/10 rounded-full blur-[100px] pointer-events-none" />
+      {/* Decorative Blur Ambient Sphere & Floating Particles */}
+      <motion.div 
+        animate={{ scale: [1, 1.25, 1], y: [0, -15, 0] }}
+        transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[50vw] h-[20vw] bg-purple-950/15 rounded-full blur-[100px] pointer-events-none" 
+      />
+
+      <motion.div
+        animate={{ y: [0, -12, 0], opacity: [0.2, 0.6, 0.2] }}
+        transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute top-10 right-1/3 w-3 h-3 rounded-full bg-cyan-400/30 blur-xs"
+      />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
@@ -103,7 +117,7 @@ export default function Footer() {
               <label htmlFor="newsletter-email" className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest block font-mono">
                 Join our newsletter list
               </label>
-              <div className="flex bg-white/5 rounded-full border border-white/10 p-1 items-center">
+              <div className="flex bg-white/5 rounded-full border border-white/10 p-1 items-center shadow-lg">
                 <div className="pl-3 text-neutral-500">
                   <Mail className="h-4 w-4" />
                 </div>
@@ -130,9 +144,23 @@ export default function Footer() {
               <div key={idx} className="space-y-4">
                 <h4 className="text-xs font-extrabold text-white uppercase tracking-wider font-mono">{column.title}</h4>
                 <ul className="space-y-2 text-xs">
-                  {column.links.map((link, jIdx) => (
+                  {column.links.map((link: any, jIdx) => (
                     <li key={jIdx}>
-                      <a href={link.href} className="text-gray-400 hover:text-white transition-colors">
+                      <a 
+                        href={link.href} 
+                        target={link.external ? "_blank" : undefined}
+                        rel={link.external ? "noopener noreferrer" : undefined}
+                        onClick={(e) => {
+                          if (link.action === "open-dashboard-modal") {
+                            e.preventDefault();
+                            window.dispatchEvent(new CustomEvent("open-dashboard-modal"));
+                          } else if (link.action === "open-free-modal") {
+                            e.preventDefault();
+                            window.dispatchEvent(new CustomEvent("open-free-modal"));
+                          }
+                        }}
+                        className="text-gray-400 hover:text-white transition-colors cursor-pointer"
+                      >
                         {link.label}
                       </a>
                     </li>
@@ -155,8 +183,9 @@ export default function Footer() {
             ].map((social, sIdx) => {
               const SocialIcon = social.icon;
               return (
-                <a
+                <motion.a
                   key={sIdx}
+                  whileHover={{ scale: 1.15, y: -2 }}
                   href={social.href}
                   target="_blank"
                   rel="noreferrer"
@@ -164,7 +193,7 @@ export default function Footer() {
                   aria-label="Social Link"
                 >
                   <SocialIcon className="h-4 w-4" />
-                </a>
+                </motion.a>
               );
             })}
           </div>
@@ -196,13 +225,17 @@ export default function Footer() {
           </p>
 
           {/* Scroller button */}
-          <button
+          <motion.button
+            whileHover={{ scale: 1.1, y: -3 }}
+            whileTap={{ scale: 0.95 }}
+            animate={{ y: [0, -4, 0] }}
+            transition={{ y: { duration: 3, repeat: Infinity, ease: "easeInOut" } }}
             onClick={scrollToTop}
             className="p-3 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 rounded-full text-neutral-300 hover:text-white transition-all cursor-pointer shadow-md"
             aria-label="Scroll to top"
           >
             <ArrowUp className="h-4 w-4" />
-          </button>
+          </motion.button>
         </div>
 
       </div>

@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from "react";
-import { Play, Pause, Sparkles, Star, Headset, ArrowRight, Disc, Volume2, Radio, Zap, ShieldCheck } from "lucide-react";
+import { Play, Pause, Sparkles, Star, Headset, ArrowRight, Disc, Volume2, Radio, Zap, ShieldCheck, LayoutDashboard } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 export default function Hero() {
@@ -17,14 +17,47 @@ export default function Hero() {
       id="hero-section"
       className="relative min-h-screen flex items-center justify-center pt-32 pb-24 overflow-hidden bg-[#0B0B0F]"
     >
-      {/* Dynamic Background Glows */}
+      {/* Dynamic Background Glows with Floating Motion */}
       <div className="absolute inset-0 z-0 pointer-events-none">
         {/* Deep Purple Radial Blur */}
-        <div className="absolute top-1/4 left-1/3 -translate-x-1/2 -translate-y-1/2 w-[55vw] h-[55vw] rounded-full bg-purple-900/10 blur-[120px]" />
+        <motion.div 
+          animate={{ 
+            scale: [1, 1.15, 1],
+            opacity: [0.15, 0.25, 0.15],
+            x: ["0%", "5%", "0%"]
+          }}
+          transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute top-1/4 left-1/3 -translate-x-1/2 -translate-y-1/2 w-[55vw] h-[55vw] rounded-full bg-purple-900/20 blur-[120px]" 
+        />
         {/* Deep Cyan Radial Blur */}
-        <div className="absolute bottom-1/4 right-1/4 translate-x-1/12 translate-y-1/12 w-[45vw] h-[45vw] rounded-full bg-cyan-950/15 blur-[140px]" />
+        <motion.div 
+          animate={{ 
+            scale: [1, 1.2, 1],
+            opacity: [0.15, 0.3, 0.15],
+            y: ["0%", "-5%", "0%"]
+          }}
+          transition={{ duration: 12, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+          className="absolute bottom-1/4 right-1/4 translate-x-1/12 translate-y-1/12 w-[45vw] h-[45vw] rounded-full bg-cyan-950/25 blur-[140px]" 
+        />
         {/* Subtle Dots Matrix Grid */}
         <div className="absolute inset-0 bg-[radial-gradient(#11111d_1px,transparent_1px)] [background-size:24px_24px] opacity-40" />
+
+        {/* Ambient Floating Particle Orbs */}
+        <motion.div
+          animate={{ y: [0, -25, 0], opacity: [0.3, 0.8, 0.3] }}
+          transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute top-20 right-1/3 w-3 h-3 rounded-full bg-cyan-400/60 blur-xs shadow-[0_0_15px_#22d3ee]"
+        />
+        <motion.div
+          animate={{ y: [0, 30, 0], opacity: [0.2, 0.7, 0.2] }}
+          transition={{ duration: 7, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+          className="absolute bottom-32 left-1/4 w-4 h-4 rounded-full bg-purple-500/60 blur-xs shadow-[0_0_18px_#a855f7]"
+        />
+        <motion.div
+          animate={{ x: [0, 20, 0], y: [0, -15, 0], opacity: [0.4, 0.9, 0.4] }}
+          transition={{ duration: 6, repeat: Infinity, ease: "easeInOut", delay: 2 }}
+          className="absolute top-1/2 left-10 w-2 h-2 rounded-full bg-emerald-400/70 blur-xs shadow-[0_0_12px_#34d399]"
+        />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full font-sans">
@@ -35,12 +68,15 @@ export default function Hero() {
             {/* Launchpad Badge */}
             <motion.div
               initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-gray-300 text-xs font-bold uppercase tracking-widest"
+              animate={{ opacity: 1, y: [0, -6, 0] }}
+              transition={{ 
+                opacity: { duration: 0.5 },
+                y: { duration: 4, repeat: Infinity, ease: "easeInOut" }
+              }}
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-gray-300 text-xs font-bold uppercase tracking-widest shadow-[0_0_15px_rgba(255,255,255,0.05)]"
               id="hero-badge"
             >
-              <Sparkles className="h-3.5 w-3.5 text-purple-400" />
+              <Sparkles className="h-3.5 w-3.5 text-purple-400 animate-spin" />
               Empowering Independent Creators
             </motion.div>
 
@@ -84,6 +120,41 @@ export default function Hero() {
               className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 flex-wrap"
               id="hero-actions"
             >
+              {/* Ultra-Cool 'Go to Dashboard' Spotlight Button */}
+              <motion.button
+                id="hero-dashboard-spotlight-cta"
+                whileHover={{ scale: 1.06, y: -4 }}
+                whileTap={{ scale: 0.96 }}
+                animate={{ y: [0, -5, 0] }}
+                transition={{ y: { duration: 3.2, repeat: Infinity, ease: "easeInOut" } }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.dispatchEvent(new CustomEvent("open-dashboard-modal"));
+                }}
+                className="relative group w-full sm:w-auto p-[1.5px] rounded-full overflow-hidden shadow-[0_0_35px_rgba(139,92,246,0.45)] hover:shadow-[0_0_50px_rgba(6,182,212,0.65)] transition-all duration-300 cursor-pointer select-none"
+              >
+                {/* Rotating / Animated Conic Aurora Border */}
+                <div className="absolute inset-0 bg-gradient-to-r from-cyan-400 via-purple-500 via-pink-500 to-emerald-400 rounded-full animate-pulse blur-[1px] opacity-90 group-hover:opacity-100 transition-opacity" />
+                
+                <div className="relative px-7 py-3.5 rounded-full bg-[#0E0C15] hover:bg-[#151221] transition-colors flex items-center justify-center gap-3">
+                  {/* Live Portal Pulsing Dot */}
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
+                  </span>
+
+                  <LayoutDashboard className="h-4 w-4 text-cyan-300 group-hover:rotate-12 transition-transform duration-300" />
+                  
+                  <span className="text-sm font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-100 to-purple-200 tracking-wide">
+                    Go to Dashboard
+                  </span>
+
+                  <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/40 text-[10px] font-mono font-bold text-purple-300 uppercase tracking-wider group-hover:bg-purple-500/30 transition-colors">
+                    Portal
+                  </span>
+                </div>
+              </motion.button>
+
               <motion.a
                 id="hero-primary-cta"
                 href="#pricing"
@@ -110,8 +181,10 @@ export default function Hero() {
 
               <motion.button
                 id="hero-free-distribution-cta"
-                whileHover={{ scale: 1.05 }}
+                whileHover={{ scale: 1.05, y: -4 }}
                 whileTap={{ scale: 0.98 }}
+                animate={{ y: [0, -5, 0] }}
+                transition={{ y: { duration: 3.5, repeat: Infinity, ease: "easeInOut" } }}
                 onClick={(e) => {
                   e.preventDefault();
                   window.dispatchEvent(new CustomEvent("open-free-modal"));
@@ -124,8 +197,10 @@ export default function Hero() {
 
               <motion.button
                 id="hero-single-track-cta"
-                whileHover={{ scale: 1.05 }}
+                whileHover={{ scale: 1.05, y: -4 }}
                 whileTap={{ scale: 0.98 }}
+                animate={{ y: [0, 5, 0] }}
+                transition={{ y: { duration: 4.2, repeat: Infinity, ease: "easeInOut" } }}
                 onClick={(e) => {
                   e.preventDefault();
                   window.dispatchEvent(new CustomEvent("open-single-track-distribute"));
@@ -139,33 +214,109 @@ export default function Hero() {
 
             {/* Trust Badges */}
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 0.4 }}
-              className="pt-6 border-t border-white/5 grid grid-cols-3 gap-4 text-center lg:text-left"
+              className="pt-6 border-t border-white/10 grid grid-cols-3 gap-4 text-center lg:text-left"
               id="hero-trust-metrics"
             >
-              <div>
-                <div className="text-xl sm:text-2xl font-bold text-white font-mono">100%</div>
-                <div className="text-xs text-neutral-500 uppercase tracking-widest mt-0.5">Keep Royalties</div>
-              </div>
-              <div>
-                <div className="text-xl sm:text-2xl font-bold text-white font-mono">150+</div>
-                <div className="text-xs text-neutral-500 uppercase tracking-widest mt-0.5">Stores Reached</div>
-              </div>
-              <div>
-                <div className="text-xl sm:text-2xl font-bold text-white font-mono">24h</div>
-                <div className="text-xs text-neutral-500 uppercase tracking-widest mt-0.5">Average Setup</div>
-              </div>
+              <motion.div 
+                whileHover={{ scale: 1.05, y: -2 }}
+                className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-purple-500/30 transition-all shadow-sm group"
+              >
+                <div className="text-2xl sm:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-cyan-300 to-white font-mono flex items-center justify-center lg:justify-start gap-1">
+                  <span>95%</span>
+                  <motion.span 
+                    animate={{ scale: [1, 1.25, 1] }} 
+                    transition={{ duration: 2, repeat: Infinity }}
+                    className="inline-block w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" 
+                  />
+                </div>
+                <div className="text-[11px] text-neutral-400 uppercase tracking-wider font-semibold mt-1">Keep Royalties</div>
+              </motion.div>
+
+              <motion.div 
+                whileHover={{ scale: 1.05, y: -2 }}
+                className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-cyan-500/30 transition-all shadow-sm group"
+              >
+                <div className="text-2xl sm:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-purple-400 font-mono flex items-center justify-center lg:justify-start gap-1">
+                  <span>150+</span>
+                  <motion.span 
+                    animate={{ opacity: [0.3, 1, 0.3] }} 
+                    transition={{ duration: 1.8, repeat: Infinity }}
+                    className="inline-block w-2 h-2 rounded-full bg-purple-400 shadow-[0_0_8px_#a855f7]" 
+                  />
+                </div>
+                <div className="text-[11px] text-neutral-400 uppercase tracking-wider font-semibold mt-1">Stores Reached</div>
+              </motion.div>
+
+              <motion.div 
+                whileHover={{ scale: 1.05, y: -2 }}
+                className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-emerald-500/30 transition-all shadow-sm group"
+              >
+                <div className="text-2xl sm:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-cyan-300 to-white font-mono flex items-center justify-center lg:justify-start gap-1">
+                  <span>24h</span>
+                  <motion.span 
+                    animate={{ scale: [1, 1.25, 1] }} 
+                    transition={{ duration: 2.2, repeat: Infinity }}
+                    className="inline-block w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" 
+                  />
+                </div>
+                <div className="text-[11px] text-neutral-400 uppercase tracking-wider font-semibold mt-1">Average Setup</div>
+              </motion.div>
             </motion.div>
           </div>
 
           {/* Premium Floating Music UI Visualizer */}
           <div className="lg:col-span-5 relative" id="hero-visual-panel">
+            {/* Floating Badge Card 1 - Top Right */}
+            <motion.div
+              animate={{ y: [-10, 10, -10], x: [0, 6, 0], rotate: [0, 2, 0] }}
+              transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+              className="absolute -top-6 -right-4 z-30 hidden sm:flex items-center gap-2 bg-[#0d0a1a]/90 backdrop-blur-xl border border-purple-500/40 px-3.5 py-2 rounded-2xl shadow-[0_10px_30px_rgba(168,85,247,0.3)] pointer-events-none"
+            >
+              <div className="w-7 h-7 rounded-xl bg-purple-500/20 border border-purple-400/40 flex items-center justify-center text-purple-300">
+                <Radio className="h-4 w-4 animate-pulse" />
+              </div>
+              <div>
+                <span className="text-[10px] font-mono font-black uppercase text-purple-300 block tracking-wider">150+ Streaming Stores</span>
+                <span className="text-[9px] text-gray-400 block font-mono">Spotify, Apple, Amazon Sync</span>
+              </div>
+            </motion.div>
+
+            {/* Floating Badge Card 2 - Bottom Left */}
+            <motion.div
+              animate={{ y: [12, -12, 12], x: [-4, 4, -4], rotate: [0, -2, 0] }}
+              transition={{ duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+              className="absolute -bottom-6 -left-4 z-30 hidden sm:flex items-center gap-2 bg-[#08121a]/90 backdrop-blur-xl border border-cyan-500/40 px-3.5 py-2 rounded-2xl shadow-[0_10px_30px_rgba(6,182,212,0.3)] pointer-events-none"
+            >
+              <div className="w-7 h-7 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
+                <Sparkles className="h-4 w-4 animate-spin" />
+              </div>
+              <div>
+                <span className="text-[10px] font-mono font-black uppercase text-cyan-300 block tracking-wider">95% Royalty Split</span>
+                <span className="text-[9px] text-gray-400 block font-mono">Direct Artist Payouts</span>
+              </div>
+            </motion.div>
+
+            {/* Floating Badge Card 3 - Center Right Float */}
+            <motion.div
+              animate={{ y: [-8, 12, -8], scale: [0.98, 1.02, 0.98] }}
+              transition={{ duration: 7, repeat: Infinity, ease: "easeInOut", delay: 2 }}
+              className="absolute top-1/2 -right-8 z-30 hidden lg:flex items-center gap-1.5 bg-[#0a1812]/90 backdrop-blur-xl border border-emerald-500/40 px-3 py-1.5 rounded-full shadow-[0_10px_25px_rgba(52,211,153,0.25)] pointer-events-none"
+            >
+              <Zap className="h-3.5 w-3.5 text-emerald-400 animate-bounce" />
+              <span className="text-[10px] font-mono font-bold uppercase text-emerald-300 tracking-wider">24h Express Launch</span>
+            </motion.div>
+
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.8, delay: 0.2 }}
+              animate={{ opacity: 1, scale: 1, y: [0, -10, 0] }}
+              transition={{ 
+                opacity: { duration: 0.8, delay: 0.2 },
+                scale: { duration: 0.8, delay: 0.2 },
+                y: { duration: 6, repeat: Infinity, ease: "easeInOut" }
+              }}
               className="relative mx-auto max-w-[380px] sm:max-w-[420px] lg:max-w-none"
             >
               {/* Outer Decorative Circle */}

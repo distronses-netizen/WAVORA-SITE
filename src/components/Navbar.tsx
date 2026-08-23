@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { Menu, X, Music, Disc, Sparkles } from "lucide-react";
+import { Menu, X, Music, Disc, Sparkles, LayoutDashboard } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import Logo from "./Logo";
 
@@ -38,11 +38,17 @@ export default function Navbar() {
     { name: "About", href: "#about", hash: "about", icon: Disc, external: false },
     { name: "Distribution & Pricing", href: "#pricing", hash: "pricing", icon: Music, external: false },
     { name: "Mastering", href: "https://master.wavora.live", hash: "", icon: Sparkles, external: true },
+    { name: "Dashboard", href: "#dashboard", hash: "", icon: LayoutDashboard, external: false, action: "dashboard-modal" },
   ];
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, link: NavLink) => {
     if (link.external) {
       // Let it open naturally in a new tab
+      return;
+    }
+    if (link.action === "dashboard-modal") {
+      e.preventDefault();
+      window.dispatchEvent(new CustomEvent("open-dashboard-modal"));
       return;
     }
     if (link.action === "free-modal") {
@@ -101,18 +107,23 @@ export default function Navbar() {
           {/* Desktop CTA */}
           <div className="hidden lg:flex shrink-0 items-center gap-3" id="desktop-cta-container">
             <motion.button
-              id="nav-single-track-btn"
+              id="nav-dashboard-btn"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.98 }}
               onClick={(e) => {
                 e.preventDefault();
-                window.dispatchEvent(new CustomEvent("open-single-track-distribute"));
+                window.dispatchEvent(new CustomEvent("open-dashboard-modal"));
               }}
-              className="px-5 py-2.5 rounded-full text-sm font-bold border border-cyan-500/50 text-cyan-300 hover:border-cyan-400 bg-cyan-500/10 hover:bg-cyan-500/20 transition-all duration-300 cursor-pointer flex items-center gap-1.5 shadow-[0_0_15px_rgba(6,182,212,0.15)]"
+              className="px-4 py-2.5 rounded-full text-sm font-bold border border-white/20 text-white hover:border-white/40 bg-white/5 hover:bg-white/15 transition-all duration-300 cursor-pointer flex items-center gap-2 shadow-[0_0_15px_rgba(255,255,255,0.08)]"
             >
-              <Disc className="h-4 w-4 text-cyan-400 animate-spin" />
-              Single Track Release
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-400"></span>
+              </span>
+              <LayoutDashboard className="h-4 w-4 text-cyan-300" />
+              <span>Dashboard</span>
             </motion.button>
+
             <motion.button
               id="nav-free-distribution-btn"
               whileHover={{ scale: 1.05 }}
@@ -126,7 +137,6 @@ export default function Navbar() {
               <Sparkles className="h-4 w-4 text-purple-400 animate-pulse" />
               Free Distribution
             </motion.button>
-            {/* LINK: Dashboard Link Placeholder --> */}
             <motion.button
               id="nav-apply-btn"
               whileHover={{ scale: 1.05 }}
@@ -178,6 +188,13 @@ export default function Navbar() {
                     if (link.external) {
                       return;
                     }
+                    if (link.action === "dashboard-modal") {
+                      e.preventDefault();
+                      setTimeout(() => {
+                        window.dispatchEvent(new CustomEvent("open-dashboard-modal"));
+                      }, 100);
+                      return;
+                    }
                     if (link.action === "free-modal") {
                       e.preventDefault();
                       setTimeout(() => {
@@ -206,6 +223,19 @@ export default function Navbar() {
                 </a>
               ))}
               <div className="pt-4 px-4 border-t border-white/5 space-y-3">
+                <button
+                  key="mobile-dashboard-cta"
+                  onClick={() => {
+                    setIsOpen(false);
+                    setTimeout(() => {
+                      window.dispatchEvent(new CustomEvent("open-dashboard-modal"));
+                    }, 100);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-full text-sm font-bold bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 text-white shadow-[0_0_20px_rgba(139,92,246,0.35)] hover:opacity-95 transition-all cursor-pointer"
+                >
+                  <LayoutDashboard className="h-4 w-4 text-cyan-300" />
+                  <span>Go to Dashboard</span>
+                </button>
                 <button
                   key="mobile-single-track-cta"
                   onClick={() => {
