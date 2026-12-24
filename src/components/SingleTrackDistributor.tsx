@@ -51,9 +51,17 @@ const genreMap: Record<string, string[]> = {
   "World": ["Africa", "Afro-Beat", "Afro-Pop", "Asia", "Australia", "Bossa Nova", "Cajun", "Caribbean", "Celtic", "Celtic Folk", "Contemporary Celtic", "Coupé-Décalé", "Dangdut", "Drinking Songs", "Drone", "Europe", "France", "Hawaii", "Indian Classical", "Indian Pop", "Iberia", "Japanese Pop", "Klezmer", "Middle East", "North America", "Ode", "Piphat", "Polka", "Soca", "South America", "South Africa", "Traditional Celtic", "Worldbeat", "Zydeco"]
 };
 
+function normalizeSinglePlanId(raw?: string): "basic" | "pro" | "elite" {
+  const cleaned = String(raw || "pro").toLowerCase().replace(/^single-/, "");
+  if (cleaned === "basic" || cleaned === "pro" || cleaned === "elite") {
+    return cleaned;
+  }
+  return "pro";
+}
+
 export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }: SingleTrackDistributorProps) {
   const [currentStep, setCurrentStep] = useState<"contact" | "dashboard" | "payment" | "success">("contact");
-  const [planId, setPlanId] = useState<"basic" | "pro" | "elite">(selectedPlanId);
+  const [planId, setPlanId] = useState<"basic" | "pro" | "elite">(() => normalizeSinglePlanId(selectedPlanId));
 
   // Form input states
   const [formData, setFormData] = useState({
@@ -207,7 +215,7 @@ export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }:
     }
   };
 
-  const currentPlan = plansCatalog[planId];
+  const currentPlan = plansCatalog[planId] || plansCatalog.pro;
 
   // Prefill email from authenticated user on mount
   useEffect(() => {
@@ -242,7 +250,7 @@ export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }:
 
   // Sync initial inputs and update minimum release date based on selected plan
   useEffect(() => {
-    setPlanId(selectedPlanId);
+    setPlanId(normalizeSinglePlanId(selectedPlanId));
   }, [selectedPlanId]);
 
   useEffect(() => {
@@ -921,6 +929,7 @@ export default function SingleTrackDistributor({ selectedPlanId, onBackToMain }:
                       if (validateContact()) {
                         setFormErrors({});
                         setCurrentStep("dashboard");
+                        window.scrollTo({ top: 0, behavior: "smooth" });
                       }
                     }}
                     className="flex-1 py-3 px-4 bg-gradient-to-r from-purple-500 to-cyan-500 hover:opacity-90 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-[0_4px_20px_rgba(147,51,234,0.3)]"
@@ -2245,5 +2254,6 @@ function CompassIcon({ planId }: { planId: "basic" | "pro" | "elite" }) {
     case "basic": return <Server className="h-6 w-6" />;
     case "pro": return <Sparkles className="h-6 w-6" />;
     case "elite": return <Star className="h-6 w-6" />;
+    default: return <Sparkles className="h-6 w-6" />;
   }
 }

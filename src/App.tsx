@@ -144,9 +144,13 @@ export default function App() {
     };
 
     const handleOpenSingleTrack = (e: Event) => {
-      const customEvent = e as CustomEvent<{ planId?: "basic" | "pro" | "elite" }>;
-      const planId = customEvent.detail?.planId || "pro";
-      setSelectedSingleTrackPlan(planId);
+      const customEvent = e as CustomEvent<{ planId?: string }>;
+      const rawPlanId = (customEvent.detail?.planId || "pro").toLowerCase().replace(/^single-/, "");
+      const normalizedPlanId: "basic" | "pro" | "elite" =
+        rawPlanId === "basic" || rawPlanId === "pro" || rawPlanId === "elite"
+          ? rawPlanId
+          : "pro";
+      setSelectedSingleTrackPlan(normalizedPlanId);
       setCurrentRoute("single-track-distribute");
       window.history.pushState({}, "", "/distribute-single");
       window.scrollTo({ top: 0, behavior: "smooth" });

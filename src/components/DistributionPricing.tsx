@@ -301,7 +301,8 @@ export default function DistributionPricing() {
                     onClick={(e) => {
                       e.preventDefault();
                       if (pricingMode === "single") {
-                        window.dispatchEvent(new CustomEvent("open-single-track-distribute", { detail: { planId: plan.id } }));
+                        const normalizedPlanId = String(plan.id || "pro").toLowerCase().replace(/^single-/, "");
+                        window.dispatchEvent(new CustomEvent("open-single-track-distribute", { detail: { planId: normalizedPlanId } }));
                       } else {
                         window.dispatchEvent(new CustomEvent("open-apply-modal", { detail: { planId: plan.id, isAnnual: true } }));
                       }
