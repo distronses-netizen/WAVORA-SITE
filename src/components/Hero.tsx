@@ -15,7 +15,7 @@ export default function Hero() {
   return (
     <section
       id="hero-section"
-      className="relative min-h-screen flex items-center justify-center pt-32 pb-24 overflow-hidden bg-[#0B0B0F]"
+      className="relative min-h-screen flex items-center justify-center pt-24 sm:pt-28 lg:pt-32 pb-16 sm:pb-20 lg:pb-24 overflow-hidden bg-[#0B0B0F]"
     >
       {/* Dynamic Background Glows with Floating Motion */}
       <div className="absolute inset-0 z-0 pointer-events-none">
@@ -86,7 +86,7 @@ export default function Hero() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.1 }}
-                className="text-5xl sm:text-7xl lg:text-8xl font-black mb-2 bg-gradient-to-r from-white to-gray-500 bg-clip-text text-transparent uppercase tracking-tighter leading-[0.95]"
+                className="text-4xl sm:text-6xl lg:text-7xl xl:text-8xl font-black mb-2 bg-gradient-to-r from-white to-gray-500 bg-clip-text text-transparent uppercase tracking-tighter leading-[0.95]"
                 id="hero-headline"
               >
                 Artist Services
@@ -217,52 +217,52 @@ export default function Hero() {
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 0.4 }}
-              className="pt-6 border-t border-white/10 grid grid-cols-3 gap-4 text-center lg:text-left"
+              className="pt-6 border-t border-white/10 grid grid-cols-3 gap-2.5 sm:gap-4 text-center lg:text-left"
               id="hero-trust-metrics"
             >
               <motion.div 
                 whileHover={{ scale: 1.05, y: -2 }}
-                className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-purple-500/30 transition-all shadow-sm group"
+                className="p-2.5 sm:p-3 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-purple-500/30 transition-all shadow-sm group"
               >
-                <div className="text-2xl sm:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-cyan-300 to-white font-mono flex items-center justify-center lg:justify-start gap-1">
+                <div className="text-xl sm:text-2xl md:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-cyan-300 to-white font-mono flex items-center justify-center lg:justify-start gap-1">
                   <span>95%</span>
                   <motion.span 
                     animate={{ scale: [1, 1.25, 1] }} 
                     transition={{ duration: 2, repeat: Infinity }}
-                    className="inline-block w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" 
+                    className="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" 
                   />
                 </div>
-                <div className="text-[11px] text-neutral-400 uppercase tracking-wider font-semibold mt-1">Keep Royalties</div>
+                <div className="text-[9px] sm:text-[11px] text-neutral-400 uppercase tracking-wider font-semibold mt-1">Keep Royalties</div>
               </motion.div>
 
               <motion.div 
                 whileHover={{ scale: 1.05, y: -2 }}
-                className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-cyan-500/30 transition-all shadow-sm group"
+                className="p-2.5 sm:p-3 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-cyan-500/30 transition-all shadow-sm group"
               >
-                <div className="text-2xl sm:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-purple-400 font-mono flex items-center justify-center lg:justify-start gap-1">
+                <div className="text-xl sm:text-2xl md:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-purple-400 font-mono flex items-center justify-center lg:justify-start gap-1">
                   <span>150+</span>
                   <motion.span 
                     animate={{ opacity: [0.3, 1, 0.3] }} 
                     transition={{ duration: 1.8, repeat: Infinity }}
-                    className="inline-block w-2 h-2 rounded-full bg-purple-400 shadow-[0_0_8px_#a855f7]" 
+                    className="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-purple-400 shadow-[0_0_8px_#a855f7]" 
                   />
                 </div>
-                <div className="text-[11px] text-neutral-400 uppercase tracking-wider font-semibold mt-1">Stores Reached</div>
+                <div className="text-[9px] sm:text-[11px] text-neutral-400 uppercase tracking-wider font-semibold mt-1">Stores Reached</div>
               </motion.div>
 
               <motion.div 
                 whileHover={{ scale: 1.05, y: -2 }}
-                className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-emerald-500/30 transition-all shadow-sm group"
+                className="p-2.5 sm:p-3 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-emerald-500/30 transition-all shadow-sm group"
               >
-                <div className="text-2xl sm:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-cyan-300 to-white font-mono flex items-center justify-center lg:justify-start gap-1">
+                <div className="text-xl sm:text-2xl md:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-cyan-300 to-white font-mono flex items-center justify-center lg:justify-start gap-1">
                   <span>24h</span>
                   <motion.span 
                     animate={{ scale: [1, 1.25, 1] }} 
                     transition={{ duration: 2.2, repeat: Infinity }}
-                    className="inline-block w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" 
+                    className="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" 
                   />
                 </div>
-                <div className="text-[11px] text-neutral-400 uppercase tracking-wider font-semibold mt-1">Average Setup</div>
+                <div className="text-[9px] sm:text-[11px] text-neutral-400 uppercase tracking-wider font-semibold mt-1">Average Setup</div>
               </motion.div>
             </motion.div>
           </div>
@@ -273,7 +273,7 @@ export default function Hero() {
             <motion.div
               animate={{ y: [-10, 10, -10], x: [0, 6, 0], rotate: [0, 2, 0] }}
               transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
-              className="absolute -top-6 -right-4 z-30 hidden sm:flex items-center gap-2 bg-[#0d0a1a]/90 backdrop-blur-xl border border-purple-500/40 px-3.5 py-2 rounded-2xl shadow-[0_10px_30px_rgba(168,85,247,0.3)] pointer-events-none"
+              className="absolute -top-6 right-0 xl:-right-4 z-30 hidden sm:flex items-center gap-2 bg-[#0d0a1a]/90 backdrop-blur-xl border border-purple-500/40 px-3.5 py-2 rounded-2xl shadow-[0_10px_30px_rgba(168,85,247,0.3)] pointer-events-none"
             >
               <div className="w-7 h-7 rounded-xl bg-purple-500/20 border border-purple-400/40 flex items-center justify-center text-purple-300">
                 <Radio className="h-4 w-4 animate-pulse" />
@@ -288,7 +288,7 @@ export default function Hero() {
             <motion.div
               animate={{ y: [12, -12, 12], x: [-4, 4, -4], rotate: [0, -2, 0] }}
               transition={{ duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1 }}
-              className="absolute -bottom-6 -left-4 z-30 hidden sm:flex items-center gap-2 bg-[#08121a]/90 backdrop-blur-xl border border-cyan-500/40 px-3.5 py-2 rounded-2xl shadow-[0_10px_30px_rgba(6,182,212,0.3)] pointer-events-none"
+              className="absolute -bottom-6 left-0 xl:-left-4 z-30 hidden sm:flex items-center gap-2 bg-[#08121a]/90 backdrop-blur-xl border border-cyan-500/40 px-3.5 py-2 rounded-2xl shadow-[0_10px_30px_rgba(6,182,212,0.3)] pointer-events-none"
             >
               <div className="w-7 h-7 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
                 <Sparkles className="h-4 w-4 animate-spin" />
@@ -303,7 +303,7 @@ export default function Hero() {
             <motion.div
               animate={{ y: [-8, 12, -8], scale: [0.98, 1.02, 0.98] }}
               transition={{ duration: 7, repeat: Infinity, ease: "easeInOut", delay: 2 }}
-              className="absolute top-1/2 -right-8 z-30 hidden lg:flex items-center gap-1.5 bg-[#0a1812]/90 backdrop-blur-xl border border-emerald-500/40 px-3 py-1.5 rounded-full shadow-[0_10px_25px_rgba(52,211,153,0.25)] pointer-events-none"
+              className="absolute top-1/2 -right-2 xl:-right-8 z-30 hidden lg:flex items-center gap-1.5 bg-[#0a1812]/90 backdrop-blur-xl border border-emerald-500/40 px-3 py-1.5 rounded-full shadow-[0_10px_25px_rgba(52,211,153,0.25)] pointer-events-none"
             >
               <Zap className="h-3.5 w-3.5 text-emerald-400 animate-bounce" />
               <span className="text-[10px] font-mono font-bold uppercase text-emerald-300 tracking-wider">24h Express Launch</span>

@@ -155,18 +155,19 @@ export default function FreeDistributionPage({ onBackToMain }: FreeDistributionP
       />
 
       {/* Basic Navigation Bar */}
-      <nav className="fixed top-0 left-0 right-0 h-16 border-b border-white/5 bg-[#07070A]/80 backdrop-blur-md z-40 px-4 sm:px-6 flex items-center justify-between">
+      <nav className="fixed top-0 left-0 right-0 h-16 border-b border-white/5 bg-[#07070A]/90 backdrop-blur-md z-50 px-3 sm:px-6 flex items-center justify-between gap-2">
         <button
           onClick={onBackToMain}
-          className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors cursor-pointer group"
+          className="flex items-center gap-2 text-gray-300 hover:text-white transition-colors cursor-pointer group shrink-0"
         >
-          <div className="h-8 w-8 rounded-full border border-white/10 bg-white/5 flex items-center justify-center group-hover:bg-white/10 transition-colors">
+          <div className="h-8 w-8 rounded-full border border-white/15 bg-white/10 flex items-center justify-center group-hover:bg-white/20 transition-colors">
             <ArrowLeft className="h-4 w-4" />
           </div>
-          <span className="text-xs font-bold uppercase tracking-widest">Return Home</span>
+          <span className="text-xs font-bold uppercase tracking-widest hidden sm:inline">Return Home</span>
+          <span className="text-xs font-bold uppercase tracking-widest sm:hidden">Home</span>
         </button>
-        <Logo width={100} height={28} className="h-6 sm:h-7 w-auto block" />
-        <div className="w-[100px]" /> {/* Empty spacer for centering */}
+        <Logo width={100} height={28} className="h-6 sm:h-7 w-auto block shrink-0" />
+        <div className="w-16 sm:w-[100px] shrink-0" /> {/* Empty spacer for centering */}
       </nav>
 
       {/* Main Container */}

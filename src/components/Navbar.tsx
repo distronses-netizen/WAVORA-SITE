@@ -87,7 +87,7 @@ export default function Navbar() {
           </a>
 
           {/* Desktop Nav Links */}
-          <nav className="hidden lg:flex items-center gap-6 xl:gap-8" id="desktop-nav">
+          <nav className="hidden lg:flex items-center gap-4 xl:gap-7" id="desktop-nav">
             {navLinks.map((link) => (
               <a
                 key={link.name}
@@ -95,9 +95,9 @@ export default function Navbar() {
                 onClick={(e) => handleLinkClick(e, link)}
                 target={link.external ? "_blank" : undefined}
                 rel={link.external ? "noopener noreferrer" : undefined}
-                className="text-gray-400 hover:text-white text-sm font-medium transition-colors relative py-1 group flex items-center gap-1.5"
+                className="text-gray-400 hover:text-white text-xs xl:text-sm font-medium transition-colors relative py-1 group flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
-                <link.icon className="h-4 w-4 text-purple-400/70 group-hover:text-purple-400 transition-colors shrink-0" />
+                <link.icon className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-purple-400/70 group-hover:text-purple-400 transition-colors shrink-0" />
                 {link.name}
                 <span className="absolute bottom-0 left-0 w-0 h-[2px] bg-purple-500 transition-all duration-300 group-hover:w-full" />
               </a>
@@ -105,7 +105,7 @@ export default function Navbar() {
           </nav>
 
           {/* Desktop CTA */}
-          <div className="hidden lg:flex shrink-0 items-center gap-3" id="desktop-cta-container">
+          <div className="hidden lg:flex shrink-0 items-center gap-2 xl:gap-3" id="desktop-cta-container">
             <motion.button
               id="nav-dashboard-btn"
               whileHover={{ scale: 1.05 }}
@@ -114,13 +114,13 @@ export default function Navbar() {
                 e.preventDefault();
                 window.dispatchEvent(new CustomEvent("open-dashboard-modal"));
               }}
-              className="px-4 py-2.5 rounded-full text-sm font-bold border border-white/20 text-white hover:border-white/40 bg-white/5 hover:bg-white/15 transition-all duration-300 cursor-pointer flex items-center gap-2 shadow-[0_0_15px_rgba(255,255,255,0.08)]"
+              className="px-3 xl:px-4 py-2 xl:py-2.5 rounded-full text-xs xl:text-sm font-bold border border-white/20 text-white hover:border-white/40 bg-white/5 hover:bg-white/15 transition-all duration-300 cursor-pointer flex items-center gap-1.5 xl:gap-2 shadow-[0_0_15px_rgba(255,255,255,0.08)] whitespace-nowrap"
             >
-              <span className="relative flex h-2 w-2">
+              <span className="relative flex h-2 w-2 shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-400"></span>
               </span>
-              <LayoutDashboard className="h-4 w-4 text-cyan-300" />
+              <LayoutDashboard className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-cyan-300 shrink-0" />
               <span>Dashboard</span>
             </motion.button>
 
@@ -132,9 +132,9 @@ export default function Navbar() {
                 e.preventDefault();
                 window.dispatchEvent(new CustomEvent("open-free-modal"));
               }}
-              className="px-5 py-2.5 rounded-full text-sm font-bold border border-purple-500/50 text-purple-300 hover:border-purple-400 bg-purple-500/10 hover:bg-purple-500/20 transition-all duration-300 cursor-pointer flex items-center gap-1.5 shadow-[0_0_15px_rgba(168,85,247,0.15)]"
+              className="px-3.5 xl:px-5 py-2 xl:py-2.5 rounded-full text-xs xl:text-sm font-bold border border-purple-500/50 text-purple-300 hover:border-purple-400 bg-purple-500/10 hover:bg-purple-500/20 transition-all duration-300 cursor-pointer flex items-center gap-1.5 shadow-[0_0_15px_rgba(168,85,247,0.15)] whitespace-nowrap"
             >
-              <Sparkles className="h-4 w-4 text-purple-400 animate-pulse" />
+              <Sparkles className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-purple-400 animate-pulse shrink-0" />
               Free Distribution
             </motion.button>
             <motion.button
@@ -145,19 +145,19 @@ export default function Navbar() {
                 e.preventDefault();
                 window.dispatchEvent(new CustomEvent("open-apply-modal", { detail: { planId: "pro" } }));
               }}
-              className="px-5 py-2.5 rounded-full text-sm font-bold bg-white text-black hover:bg-gray-100 transition-all duration-300 cursor-pointer font-extrabold shadow-[0_0_20px_rgba(255,255,255,0.3)]"
+              className="px-3.5 xl:px-5 py-2 xl:py-2.5 rounded-full text-xs xl:text-sm font-extrabold bg-white text-black hover:bg-gray-100 transition-all duration-300 cursor-pointer shadow-[0_0_20px_rgba(255,255,255,0.3)] whitespace-nowrap"
             >
               Apply for Distribution
             </motion.button>
           </div>
 
           {/* Mobile Menu Button */}
-          <div className="lg:hidden flex items-center" id="mobile-menu-btn-container">
+          <div className="lg:hidden flex items-center shrink-0" id="mobile-menu-btn-container">
             <button
               id="mobile-menu-toggle"
               onClick={() => setIsOpen(!isOpen)}
-              className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 focus:outline-none transition-colors cursor-pointer select-none"
-              aria-label="Toggle Menu"
+              className="p-2 rounded-lg text-white bg-white/5 hover:bg-white/15 border border-white/10 focus:outline-none transition-colors cursor-pointer select-none"
+              aria-label={isOpen ? "Close Menu" : "Open Menu"}
             >
               {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>
@@ -174,7 +174,7 @@ export default function Navbar() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
-            className="lg:hidden bg-[#0B0B0F]/80 backdrop-blur-xl border-b border-white/10 overflow-hidden shadow-[inset_0_1px_1px_rgba(255,255,255,0.1),0_10px_30px_rgba(0,0,0,0.6)]"
+            className="lg:hidden bg-[#0B0B0F]/95 backdrop-blur-xl border-b border-white/10 max-h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain shadow-[inset_0_1px_1px_rgba(255,255,255,0.1),0_10px_30px_rgba(0,0,0,0.6)]"
           >
             <div className="px-4 pt-4 pb-6 space-y-3">
               {navLinks.map((link) => (

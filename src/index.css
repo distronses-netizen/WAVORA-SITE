@@ -68,11 +68,14 @@
   }
 }
 
-html {
+html,
+body {
   scroll-behavior: smooth;
   background-color: #0B0B0F;
   color: #f3f4f6;
   font-family: var(--font-sans);
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 /* Custom horizontal slider style */

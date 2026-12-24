@@ -1915,7 +1915,7 @@ ${single.lyrics || 'No associated lyrics provided.'}
         {/* Column 2: Selected Application Details Panel - Span 5 or Full Screen Modal */}
         <div className={
           isFullScreenDetails 
-            ? "fixed inset-0 z-50 p-6 sm:p-10 bg-[#07070A]/95 backdrop-blur-2xl overflow-y-auto flex flex-col justify-between w-full h-full shadow-2xl"
+            ? "fixed inset-0 z-[100] p-4 sm:p-8 lg:p-10 bg-[#07070A]/98 backdrop-blur-2xl overflow-y-auto overscroll-contain flex flex-col justify-between w-full h-[100dvh] shadow-2xl"
             : "lg:col-span-5 bg-[#0B0B0F] border border-white/10 rounded-2xl p-4 sm:p-5 lg:p-6 shadow-[0_15px_30px_rgba(0,0,0,0.4)] flex flex-col justify-between"
         } id="selected-application-detail-card">
           {selectedApp ? (
@@ -1923,14 +1923,14 @@ ${single.lyrics || 'No associated lyrics provided.'}
               
               {/* Card top branding/header */}
               <div className="space-y-4">
-                <div className="flex items-start justify-between pb-3 border-b border-white/5">
-                  <div className="space-y-1">
+                <div className={`flex items-start justify-between gap-2 pb-3 border-b border-white/5 ${isFullScreenDetails ? "sticky top-0 z-20 bg-[#07070A]/95 backdrop-blur-md -mx-4 px-4 sm:-mx-8 sm:px-8 pt-2" : ""}`}>
+                  <div className="space-y-1 min-w-0">
                     <span className="text-[9px] font-mono tracking-widest text-gray-500 uppercase block">Application File</span>
-                    <h3 className="text-base font-extrabold text-white tracking-tight uppercase">
+                    <h3 className="text-base font-extrabold text-white tracking-tight uppercase truncate">
                       {selectedApp.stageName}
                     </h3>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       onClick={() => setIsFullScreenDetails(!isFullScreenDetails)}
                       className="px-2.5 py-1.5 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/20 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1"
@@ -2574,14 +2574,14 @@ ${single.lyrics || 'No associated lyrics provided.'}
             {/* Column 2: Details Display - Span 5 or Full Screen Modal */}
             <div className={
               isFullScreenDetails
-                ? "fixed inset-0 z-50 p-6 sm:p-10 bg-[#07070A]/95 backdrop-blur-2xl overflow-y-auto flex flex-col justify-between w-full h-full shadow-2xl"
-                : "lg:col-span-12 xl:col-span-5 bg-[#0B0B0F] border border-white/10 rounded-2xl p-5 shadow-[0_15px_30px_rgba(0,0,0,0.4)] flex flex-col h-full min-h-[500px]"
+                ? "fixed inset-0 z-[100] p-4 sm:p-8 lg:p-10 bg-[#07070A]/98 backdrop-blur-2xl overflow-y-auto overscroll-contain flex flex-col justify-between w-full h-[100dvh] shadow-2xl"
+                : "lg:col-span-12 xl:col-span-5 bg-[#0B0B0F] border border-white/10 rounded-2xl p-4 sm:p-5 shadow-[0_15px_30px_rgba(0,0,0,0.4)] flex flex-col h-full min-h-[500px]"
             } id="single-release-detail-column">
               {selectedSingleRelease ? (
                 <div className="flex-1 flex flex-col justify-between h-full space-y-6 max-w-5xl mx-auto w-full">
                   <div className="space-y-5">
                     {/* Header title */}
-                    <div className="flex items-center justify-between border-b border-white/5 pb-4">
+                    <div className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 border-b border-white/5 pb-4 ${isFullScreenDetails ? "sticky top-0 z-20 bg-[#07070A]/95 backdrop-blur-md -mx-4 px-4 sm:-mx-8 sm:px-8 pt-2" : ""}`}>
                       <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="text-sm font-black text-white uppercase tracking-wider truncate max-w-[200px]">{selectedSingleRelease.title}</h3>
@@ -3329,30 +3329,31 @@ ${single.lyrics || 'No associated lyrics provided.'}
 
       {/* PLAN CREATION & FEATURE-TICKING MODAL */}
       {planModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-[#0B0B0F] border border-white/15 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-[0_25px_60px_rgba(0,0,0,0.8)] overflow-hidden my-auto animate-scaleUp">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm">
+          <div className="bg-[#0B0B0F] border border-white/15 rounded-2xl w-full max-w-2xl max-h-[90dvh] flex flex-col shadow-[0_25px_60px_rgba(0,0,0,0.8)] overflow-hidden animate-scaleUp">
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-black/40">
-              <div>
-                <h3 className="text-base font-extrabold text-white uppercase tracking-tight flex items-center gap-2">
-                  <Sliders className="h-4 w-4 text-purple-400" />
-                  {isCreatingPlan ? "Add New Distribution Plan" : `Edit Plan: ${editingPlan?.name}`}
+            <div className="shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-white/10 flex items-center justify-between gap-3 bg-[#0B0B0F]">
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-extrabold text-white uppercase tracking-tight flex items-center gap-2 truncate">
+                  <Sliders className="h-4 w-4 text-purple-400 shrink-0" />
+                  <span className="truncate">{isCreatingPlan ? "Add New Distribution Plan" : `Edit Plan: ${editingPlan?.name}`}</span>
                 </h3>
-                <p className="text-xs text-gray-400 mt-0.5">
+                <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 hidden sm:block">
                   Configure plan pricing, plan model (Free/Annual/Single), and customize feature checklist.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setPlanModalOpen(false)}
-                className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-white/5 cursor-pointer"
+                className="h-9 w-9 shrink-0 flex items-center justify-center text-white bg-white/10 hover:bg-white/20 border border-white/15 rounded-full cursor-pointer active:scale-95"
+                aria-label="Close Plan Modal"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-6 space-y-6 overflow-y-auto flex-1 text-xs">
+            <div className="p-4 sm:p-6 space-y-5 sm:space-y-6 overflow-y-auto overscroll-contain flex-1 min-h-0 text-xs">
               {/* Row 1: Plan Name & Plan Type */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">

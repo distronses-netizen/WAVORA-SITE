@@ -205,7 +205,7 @@ export default function App() {
 
   if (currentRoute === "single-track-distribute") {
     return (
-      <div className="min-h-screen bg-[#07070A] text-white flex flex-col relative font-sans">
+      <div className="min-h-screen bg-[#07070A] text-white flex flex-col relative font-sans overflow-x-clip">
         <Navbar />
         <main className="flex-grow">
           <SingleTrackDistributor 
@@ -219,7 +219,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0B0F] text-white flex flex-col relative font-sans" id="wavora-app-root">
+    <div className="min-h-screen bg-[#0B0B0F] text-white flex flex-col relative font-sans overflow-x-clip" id="wavora-app-root">
       {/* Decorative Global Backdrop Matrix lines */}
       <div className="absolute inset-x-0 -top-40 h-[600px] bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(139,92,246,0.07),transparent)] pointer-events-none" id="decorative-bg-light" />
 
@@ -245,7 +245,7 @@ export default function App() {
       <Footer />
 
       {/* Floating Active WhatsApp Support Widget */}
-      <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-1.5 group" id="whatsapp-floating-support">
+      <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end gap-1.5 group" id="whatsapp-floating-support">
         {/* Playful Expandable Hover Tooltip */}
         <div className="bg-[#0B0B0F]/90 text-white font-sans text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg border border-emerald-500/20 shadow-2xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 pointer-events-none flex items-center gap-1.5 backdrop-blur-md">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
@@ -256,7 +256,7 @@ export default function App() {
           href="https://wa.me/919452470331"
           target="_blank"
           rel="noreferrer"
-          className="relative h-14 w-14 bg-[#25D366] hover:bg-[#25D366]/95 text-white rounded-full flex items-center justify-center shadow-[0_4px_20px_rgba(37,211,102,0.4)] hover:shadow-[0_4px_25px_rgba(37,211,102,0.6)] cursor-pointer hover:scale-105 active:scale-95 transition-all duration-300"
+          className="relative h-12 w-12 sm:h-14 sm:w-14 bg-[#25D366] hover:bg-[#25D366]/95 text-white rounded-full flex items-center justify-center shadow-[0_4px_20px_rgba(37,211,102,0.4)] hover:shadow-[0_4px_25px_rgba(37,211,102,0.6)] cursor-pointer hover:scale-105 active:scale-95 transition-all duration-300"
           aria-label="Direct WhatsApp Contact"
         >
           {/* Pulsing Outer Glow Wave Ring */}

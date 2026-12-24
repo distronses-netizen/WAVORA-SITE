@@ -50,7 +50,7 @@ export const DEFAULT_PLANS: PricingPlan[] = [
     features: [
       "Distribute to 150+ digital streaming platforms",
       "70% royalty split to absolute artist",
-      "Standard turnaround time",
+      "10 days release turnaround",
       "Standard support via WhatsApp, call & email",
       "Free ISRC and UPC barcode generation",
       "Official Artist Channel (OAC) setup"

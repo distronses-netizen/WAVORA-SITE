@@ -515,7 +515,7 @@ export default function ApplicationModal({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4">
           {/* Backdrop Blur overlay */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -532,28 +532,29 @@ export default function ApplicationModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 15 }}
             transition={{ type: "spring", duration: 0.4 }}
-            className="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-white/10 bg-[#0B0B0F] shadow-[0_0_50px_rgba(139,92,246,0.15)] z-10 text-white flex flex-col font-sans"
+            className="relative w-full max-w-2xl max-h-[90dvh] overflow-hidden rounded-2xl border border-white/10 bg-[#0B0B0F] shadow-[0_0_50px_rgba(139,92,246,0.15)] z-10 text-white flex flex-col font-sans"
             id="apply-modal-wrapper"
           >
             {/* Top Glowing Vector Bar */}
-            <div className="h-1 bg-gradient-to-r from-purple-500 via-violet-600 to-cyan-400" />
+            <div className="shrink-0 h-1 bg-gradient-to-r from-purple-500 via-violet-600 to-cyan-400" />
 
             {/* Header */}
-            <div className="p-6 border-b border-white/10 flex items-center justify-between pb-4 bg-white/2">
-              <div className="flex items-center gap-3">
-                <Logo hideTagline={true} width={120} height={34} className="h-8 w-auto shrink-0" />
-                <div className="h-6 w-[1px] bg-white/15" />
-                <div>
-                  <h3 className="text-xs font-black tracking-wider uppercase text-purple-400" id="modal-title-header">
+            <div className="shrink-0 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-white/10 flex items-center justify-between gap-3 bg-[#0B0B0F]">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <Logo hideTagline={true} width={120} height={34} className="h-7 sm:h-8 w-auto shrink-0" />
+                <div className="h-6 w-[1px] bg-white/15 shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-[11px] sm:text-xs font-black tracking-wider uppercase text-purple-400 truncate" id="modal-title-header">
                     Distribution Setup
                   </h3>
-                  <p className="text-[9px] text-gray-400 font-semibold tracking-wider uppercase mt-0.5">Secure Gateway</p>
+                  <p className="text-[9px] text-gray-400 font-semibold tracking-wider uppercase mt-0.5 truncate">Secure Gateway</p>
                 </div>
               </div>
               
               <button
+                type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-full hover:bg-white/10 text-neutral-400 hover:text-white transition-all cursor-pointer"
+                className="h-9 w-9 shrink-0 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white transition-all cursor-pointer active:scale-95"
                 aria-label="Close Modal"
                 id="modal-close-btn"
               >
@@ -562,7 +563,7 @@ export default function ApplicationModal({
             </div>
 
             {/* Custom Multi-Step Progress Tracker */}
-            <div className="px-8 pt-5 pb-1 flex justify-between items-center bg-[#0B0B0F]" id="modal-step-tracker">
+            <div className="shrink-0 px-4 sm:px-8 pt-3.5 sm:pt-5 pb-2 flex justify-between items-center bg-[#0B0B0F]" id="modal-step-tracker">
               {[
                 { step: 1, label: "Your Profile" },
                 { step: 2, label: "Secure Payment" },
@@ -602,7 +603,7 @@ export default function ApplicationModal({
             </div>
 
             {/* Interactive Forms Body Panels */}
-            <div className="p-8 flex-1 overflow-y-auto max-h-[70vh]" id="modal-content-panel">
+            <div className="p-4 sm:p-6 md:p-8 flex-1 min-h-0 overflow-y-auto overscroll-contain" id="modal-content-panel">
               <AnimatePresence mode="wait">
                 {currentStep === 1 && (
                   <motion.form
