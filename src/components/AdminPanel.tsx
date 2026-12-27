@@ -9,7 +9,7 @@ import {
   LogOut, ArrowLeft, Mail, Phone, User, Calendar, CreditCard, Filter, 
   Check, X, Trash2, ArrowUpDown, ArrowUp, ArrowDown, GripVertical, Sparkles, RefreshCw, Send, ShieldAlert,
   ExternalLink, Tag, Edit, Percent, AlertCircle, Music, Layers, Download, Image, Copy, Instagram,
-  Plus, CheckSquare, Square, Eye, EyeOff, Sliders, ToggleLeft, ToggleRight, Maximize2, Minimize2
+  Plus, CheckSquare, Square, Eye, EyeOff, Sliders, ToggleLeft, ToggleRight, Maximize2, Minimize2, Link2
 } from "lucide-react";
 import Logo from "./Logo";
 import { 
@@ -31,6 +31,15 @@ import {
 } from "../lib/pricing";
 import { PricingPlan } from "../types";
 import { supabase } from "../lib/supabase";
+import {
+  SmartLink,
+  PRESET_ARTWORKS,
+  getSmartLinks,
+  getSmartLinksFromSupabase,
+  deleteSmartLinkFromSupabase,
+  getPublicSmartLinkUrl,
+} from "../lib/smartlinks";
+import { sanitizeArtworkUrl, sanitizeExternalUrl } from "../lib/smartlinkDetector";
 
 const SUPABASE_SQL_CODE = `-- ==============================================================================
 -- WAVORA LIVE COMPLETE SUPABASE SCHEMA (ALL NEW FEATURES & MIGRATIONS)
@@ -408,8 +417,13 @@ export default function AdminPanel({ onBackToMain }: AdminPanelProps) {
   const [applications, setApplications] = useState<any[]>([]);
   const [selectedApp, setSelectedApp] = useState<any | null>(null);
   const [isFullScreenDetails, setIsFullScreenDetails] = useState(false);
-  const [activeTab, setActiveTab] = useState<"submissions" | "free-submissions" | "single-releases" | "plans">("submissions");
+  const [activeTab, setActiveTab] = useState<"submissions" | "free-submissions" | "single-releases" | "plans" | "smart-links">("submissions");
   const [offers, setOffers] = useState(() => getStoredOffers());
+  const [smartLinks, setSmartLinks] = useState<SmartLink[]>([]);
+  const [smartLinkSearch, setSmartLinkSearch] = useState("");
+  const [smartLinkCopiedId, setSmartLinkCopiedId] = useState<string | null>(null);
+  const [smartLinkConfirmDeleteId, setSmartLinkConfirmDeleteId] = useState<string | null>(null);
+  const [isLoadingSmartLinks, setIsLoadingSmartLinks] = useState(false);
 
   // Plan Management State
   const [plansList, setPlansList] = useState<PricingPlan[]>(() => getStoredPlans());
@@ -784,16 +798,33 @@ ${single.lyrics || 'No associated lyrics provided.'}
     }
   };
 
+  const loadSmartLinks = async () => {
+    setIsLoadingSmartLinks(true);
+    try {
+      setSmartLinks(getSmartLinks());
+      const latest = await getSmartLinksFromSupabase();
+      setSmartLinks(latest);
+    } finally {
+      setIsLoadingSmartLinks(false);
+    }
+  };
+
   useEffect(() => {
     loadApplications();
     loadFreeApplications();
     loadSingleReleases();
     setPlansList(getStoredPlans());
+    if (isAuthenticated) {
+      loadSmartLinks();
+    }
     const handleStorageChange = () => {
       loadApplications();
       loadFreeApplications();
       loadSingleReleases();
       setPlansList(getStoredPlans());
+      if (isAuthenticated) {
+        loadSmartLinks();
+      }
     };
     const handleFreeChange = () => {
       loadFreeApplications();
@@ -804,17 +835,30 @@ ${single.lyrics || 'No associated lyrics provided.'}
     const handlePlansChange = () => {
       setPlansList(getStoredPlans());
     };
+    const handleSmartLinksChange = () => {
+      if (isAuthenticated) {
+        setSmartLinks(getSmartLinks());
+      }
+    };
+    window.addEventListener("wavora_smart_links_updated", handleSmartLinksChange);
     window.addEventListener("storage", handleStorageChange);
     window.addEventListener("wavora_free_applications_updated", handleFreeChange);
     window.addEventListener("wavora_single_track_releases_updated", handleSingleChange);
     window.addEventListener("wavora_plans_updated", handlePlansChange);
     return () => {
+      window.removeEventListener("wavora_smart_links_updated", handleSmartLinksChange);
       window.removeEventListener("storage", handleStorageChange);
       window.removeEventListener("wavora_free_applications_updated", handleFreeChange);
       window.removeEventListener("wavora_single_track_releases_updated", handleSingleChange);
       window.removeEventListener("wavora_plans_updated", handlePlansChange);
     };
-  }, []);
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setSmartLinks([]);
+    }
+  }, [isAuthenticated]);
 
   // Set selected application to the first pending one if nothing is selected yet
   useEffect(() => {
@@ -1561,8 +1605,11 @@ ${single.lyrics || 'No associated lyrics provided.'}
           {/* Quick utility buttons */}
           <div className="hidden sm:flex items-center gap-2">
             <button
-              onClick={() => loadApplications()}
-              title="Pull latest applications from remote database"
+              onClick={() => {
+                loadApplications();
+                loadSmartLinks();
+              }}
+              title="Pull latest records from remote database"
               className="px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 rounded-lg text-[10px] font-bold uppercase tracking-wider text-emerald-300 transition-all cursor-pointer flex items-center gap-1.5"
             >
               <RefreshCw className="h-3 w-3" />
@@ -1708,6 +1755,20 @@ ${single.lyrics || 'No associated lyrics provided.'}
           >
             <Layers className="h-3.5 w-3.5 text-emerald-400" />
             Plans & Features ({plansList.filter(p => p.isActive !== false).length}/{plansList.length} Active)
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab("smart-links");
+              loadSmartLinks();
+            }}
+            className={`flex-1 min-w-[120px] py-2 px-3.5 rounded-lg text-[10px] font-extrabold uppercase tracking-widest transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 ${
+              activeTab === "smart-links"
+                ? "bg-white text-black font-black shadow-lg"
+                : "text-gray-400 hover:text-white"
+            }`}
+          >
+            <Link2 className="h-3.5 w-3.5 text-cyan-400" />
+            Smart Links ({smartLinks.length})
           </button>
         </div>
 
@@ -3322,6 +3383,198 @@ ${single.lyrics || 'No associated lyrics provided.'}
                     );
                   })}
               </div>
+            </div>
+          </div>
+        ) : activeTab === "smart-links" ? (
+          <div className="lg:col-span-12 space-y-6" id="admin-smart-links-panel">
+            <div className="bg-[#0B0B0F] border border-white/10 rounded-2xl p-5 sm:p-6 shadow-[0_15px_30px_rgba(0,0,0,0.4)] space-y-5">
+              {/* Header & Search */}
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
+                <div>
+                  <h2 className="text-base font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
+                    <Link2 className="h-4.5 w-4.5 text-cyan-400" />
+                    All Artist Smart Links ({smartLinks.length})
+                  </h2>
+                  <p className="text-xs text-gray-400 mt-1">
+                    Admin-only directory of every smart link created across Wavora Live.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="relative flex-1 sm:flex-none sm:w-64">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-500" />
+                    <input
+                      type="text"
+                      placeholder="Search title, artist, or slug..."
+                      value={smartLinkSearch}
+                      onChange={(e) => setSmartLinkSearch(e.target.value)}
+                      className="w-full bg-[#050507] border border-white/10 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => loadSmartLinks()}
+                    disabled={isLoadingSmartLinks}
+                    className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-gray-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${isLoadingSmartLinks ? "animate-spin" : ""}`} />
+                    Refresh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent("open-smartlink"))}
+                    className="px-3.5 py-2 rounded-xl bg-gradient-purple-cyan text-white text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer hover:opacity-95"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Create New
+                  </button>
+                </div>
+              </div>
+
+              {/* Cards Grid */}
+              {(() => {
+                const q = smartLinkSearch.trim().toLowerCase();
+                const filtered = smartLinks.filter(
+                  (item) =>
+                    !q ||
+                    item.title.toLowerCase().includes(q) ||
+                    item.artist.toLowerCase().includes(q) ||
+                    item.id.toLowerCase().includes(q)
+                );
+
+                if (filtered.length === 0) {
+                  return (
+                    <div className="p-12 text-center border border-dashed border-white/10 rounded-xl">
+                      <Link2 className="h-8 w-8 text-gray-600 mx-auto mb-3" />
+                      <p className="text-sm font-bold text-gray-300">
+                        {smartLinks.length === 0 ? "No smart links created yet" : "No smart links match your search"}
+                      </p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        Smart links created by artists at wavora.live/smartlink will appear here for admins.
+                      </p>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {filtered.map((item) => {
+                      const platformCount = [
+                        item.spotifyUrl,
+                        item.appleMusicUrl,
+                        item.jioSaavnUrl,
+                        item.youtubeUrl,
+                        ...(item.extraLinks || []).map((e) => e.url),
+                      ].filter((u) => Boolean(sanitizeExternalUrl(u))).length;
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="bg-[#12121b] border border-white/10 rounded-xl p-4 flex flex-col justify-between hover:border-cyan-500/30 transition-all"
+                        >
+                          <div className="space-y-3">
+                            <div className="flex items-center gap-3">
+                              <img
+                                src={sanitizeArtworkUrl(item.artworkUrl) || PRESET_ARTWORKS[0]}
+                                alt={item.title}
+                                className="w-14 h-14 rounded-lg object-cover border border-white/10 shrink-0"
+                                referrerPolicy="no-referrer"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <h3 className="text-sm font-bold text-white truncate">{item.title}</h3>
+                                <p className="text-xs font-semibold text-purple-300 truncate">{item.artist}</p>
+                                <p className="text-[11px] text-gray-500 mt-0.5">
+                                  {platformCount} platform{platformCount === 1 ? "" : "s"} • {item.visits} clicks
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="px-2.5 py-1.5 bg-black/40 border border-white/5 rounded-lg text-[11px] font-mono text-gray-300 truncate select-all">
+                              wavora.live/s/{item.id}
+                            </div>
+
+                            <div className="flex items-center justify-between text-[10px] text-gray-500 font-mono">
+                              <span>
+                                Created {new Date(item.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 pt-3 mt-3 border-t border-white/10">
+                            {smartLinkConfirmDeleteId === item.id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    setSmartLinkConfirmDeleteId(null);
+                                    await deleteSmartLinkFromSupabase(item.id);
+                                    await loadSmartLinks();
+                                  }}
+                                  className="flex-1 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  Confirm Delete
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSmartLinkConfirmDeleteId(null)}
+                                  className="py-2 px-3 rounded-lg bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] font-bold cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    window.dispatchEvent(
+                                      new CustomEvent("open-smartlink-view", { detail: { slug: item.id } })
+                                    )
+                                  }
+                                  className="flex-1 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5 text-cyan-400" />
+                                  Open
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(getPublicSmartLinkUrl(item.id)).catch(() => {});
+                                    setSmartLinkCopiedId(item.id);
+                                    setTimeout(() => setSmartLinkCopiedId(null), 2000);
+                                  }}
+                                  className="flex-1 py-2 rounded-lg bg-white hover:bg-gray-100 text-[11px] font-extrabold text-black flex items-center justify-center gap-1.5 cursor-pointer"
+                                >
+                                  {smartLinkCopiedId === item.id ? (
+                                    <>
+                                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                      Copied
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="h-3.5 w-3.5" />
+                                      Copy
+                                    </>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSmartLinkConfirmDeleteId(item.id)}
+                                  className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 cursor-pointer"
+                                  title="Delete smart link"
+                                  aria-label="Delete smart link"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         ) : null}

@@ -3,20 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useRef, useEffect, useMemo } from "react";
+import React, { useState, useRef, useMemo } from "react";
 import {
   Sparkles,
   AlertCircle,
   Copy,
   Check,
-  Trash2,
   Upload,
   Smartphone,
   ArrowRight,
-  Radio,
   ExternalLink,
   CheckCircle2,
-  BarChart3,
   Link2,
   Loader2,
   Wand2,
@@ -27,13 +24,10 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  getSmartLinks,
   PRESET_ARTWORKS,
   SmartLink,
   ExtraPlatformLink,
-  getSmartLinksFromSupabase,
   createSmartLinkInSupabase,
-  deleteSmartLinkFromSupabase,
   getPublicSmartLinkUrl,
 } from "../lib/smartlinks";
 import {
@@ -74,7 +68,6 @@ export default function SmartLinkCreator({
   onBackToMain,
   onOpenViewer,
 }: SmartLinkCreatorProps) {
-  const [links, setLinks] = useState<SmartLink[]>([]);
   const [quickPasteText, setQuickPasteText] = useState("");
   const [isDetecting, setIsDetecting] = useState(false);
   const [detectingField, setDetectingField] = useState<string | null>(null);
@@ -109,24 +102,10 @@ export default function SmartLinkCreator({
 
   const [dragActive, setDragActive] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isCreating, setIsCreating] = useState(false);
   const [createdLink, setCreatedLink] = useState<SmartLink | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setLinks(getSmartLinks());
-    getSmartLinksFromSupabase().then((latest) => {
-      setLinks(latest);
-    });
-
-    const handleUpdated = () => {
-      setLinks(getSmartLinks());
-    };
-    window.addEventListener("wavora_smart_links_updated", handleUpdated);
-    return () => window.removeEventListener("wavora_smart_links_updated", handleUpdated);
-  }, []);
 
   // Build ordered preview list of ONLY the platforms the artist actually added
   const activePreviewPlatforms = useMemo(() => {
@@ -617,8 +596,6 @@ export default function SmartLinkCreator({
         setSlugManuallyEdited(false);
         setAutoDetectedFields({ title: false, artist: false, artwork: false });
         setErrors({});
-        const latest = await getSmartLinksFromSupabase();
-        setLinks(latest);
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
         setErrors({ id: result.error || "Could not create smart link." });
@@ -633,13 +610,6 @@ export default function SmartLinkCreator({
     navigator.clipboard.writeText(fullUrl).catch(() => {});
     setCopiedId(slug);
     setTimeout(() => setCopiedId(null), 2000);
-  };
-
-  const handleConfirmDelete = async (id: string) => {
-    setConfirmDeleteId(null);
-    await deleteSmartLinkFromSupabase(id);
-    const latest = await getSmartLinksFromSupabase();
-    setLinks(latest);
   };
 
   const safePreviewArtwork = sanitizeArtworkUrl(formData.artworkUrl) || PRESET_ARTWORKS[0];
@@ -1343,142 +1313,6 @@ export default function SmartLinkCreator({
               </div>
             </div>
           </div>
-        </div>
-
-        {/* SAVED SMART LINKS & ANALYTICS */}
-        <div
-          className="bg-[#0d0d13] border border-white/10 rounded-2xl p-5 sm:p-8 shadow-2xl"
-          id="smartlink-analytics-section"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5 mb-6">
-            <div>
-              <h2 className="text-sm font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-purple-400" />
-                Created Smart Links
-              </h2>
-              <p className="text-xs text-gray-400 mt-1">
-                Copy, preview, or manage all your live Wavora smart links.
-              </p>
-            </div>
-            <span className="text-xs font-semibold text-gray-300 bg-white/5 px-3 py-1 rounded-full border border-white/10 self-start sm:self-auto">
-              Total Links: <strong className="text-white">{links.length}</strong>
-            </span>
-          </div>
-
-          {links.length === 0 ? (
-            <div className="p-12 text-center border border-dashed border-white/10 rounded-xl">
-              <Radio className="h-8 w-8 text-gray-600 mx-auto mb-3" />
-              <p className="text-sm text-gray-300 font-bold">No smart links yet</p>
-              <p className="text-xs text-gray-500 mt-1">
-                Paste your release links above to generate your first smart link.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {links.map((item) => {
-                const platformCount = [
-                  item.spotifyUrl,
-                  item.appleMusicUrl,
-                  item.jioSaavnUrl,
-                  item.youtubeUrl,
-                  ...(item.extraLinks || []).map((e) => e.url),
-                ].filter((u) => Boolean(sanitizeExternalUrl(u))).length;
-
-                return (
-                  <div
-                    key={item.id}
-                    className="bg-[#12121b] border border-white/10 rounded-xl p-4 flex flex-col justify-between hover:border-purple-500/35 transition-all"
-                    id={`campaign-card-${item.id}`}
-                  >
-                    <div className="space-y-3.5">
-                      <div className="flex gap-3 items-center">
-                        <div className="w-14 h-14 rounded-lg overflow-hidden bg-neutral-900 border border-white/10 shrink-0">
-                          <img
-                            src={sanitizeArtworkUrl(item.artworkUrl) || PRESET_ARTWORKS[0]}
-                            alt={item.title}
-                            className="w-full h-full object-cover"
-                            referrerPolicy="no-referrer"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-grow">
-                          <h4 className="text-sm font-bold text-white truncate">
-                            {item.title}
-                          </h4>
-                          <p className="text-xs font-semibold text-purple-300 truncate">
-                            {item.artist}
-                          </p>
-                          <p className="text-[11px] text-gray-500 mt-0.5">
-                            {platformCount} platform{platformCount === 1 ? "" : "s"} • {item.visits} visits
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="px-2.5 py-2 bg-black/40 rounded-lg border border-white/5 text-[11px] font-mono text-gray-300 truncate select-all">
-                        wavora.live/s/{item.id}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 pt-3.5 mt-4 border-t border-white/10">
-                      {confirmDeleteId === item.id ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleConfirmDelete(item.id)}
-                            className="flex-1 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white text-[11px] font-bold cursor-pointer transition-all"
-                          >
-                            Confirm Delete
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="py-2 px-3 rounded-lg bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] font-bold cursor-pointer transition-all"
-                          >
-                            Cancel
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          {onOpenViewer && (
-                            <button
-                              type="button"
-                              onClick={() => onOpenViewer(item.id)}
-                              className="flex-1 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-bold text-white transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5 text-cyan-400" /> View
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleCopyLink(item.id)}
-                            className="flex-1 py-2 px-3 rounded-lg bg-white hover:bg-gray-100 text-[11px] font-extrabold text-black transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                          >
-                            {copiedId === item.id ? (
-                              <>
-                                <Check className="h-3.5 w-3.5 text-emerald-600" /> Copied
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3.5 w-3.5" /> Copy
-                              </>
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(item.id)}
-                            className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 transition-all cursor-pointer"
-                            title="Delete smart link"
-                            aria-label="Delete smart link"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
         </div>
       </div>
     </div>
