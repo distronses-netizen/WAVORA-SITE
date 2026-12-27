@@ -263,7 +263,7 @@ async function detectClientFallback(rawUrl: string): Promise<DetectedTrackResult
 
   const parsed = new URL(safeUrl);
 
-  // Spotify oEmbed supports browser fetches
+  // Spotify oEmbed supports browser fetches (title + thumb); enrich exact artist name via iTunes Search
   if (platform === "spotify") {
     try {
       const res = await fetch(
@@ -272,12 +272,56 @@ async function detectClientFallback(rawUrl: string): Promise<DetectedTrackResult
       );
       if (res.ok) {
         const data = await res.json();
+        const title = typeof data.title === "string" ? data.title.trim() : undefined;
+        let artist: string | undefined;
+        let artworkUrl = sanitizeExternalUrl(data.thumbnail_url) || undefined;
+
+        if (title) {
+          try {
+            const normTarget = title
+              .toLowerCase()
+              .replace(/[\(\[][^\)\]]*[\)\]]/g, " ")
+              .replace(/[^a-z0-9\s]+/g, " ")
+              .replace(/\s+/g, " ")
+              .trim();
+            const searchRes = await fetch(
+              `https://itunes.apple.com/search?term=${encodeURIComponent(title)}&entity=song&limit=5`,
+              { signal: AbortSignal.timeout(5000) }
+            );
+            if (searchRes.ok) {
+              const sData = await searchRes.json();
+              const match = (sData?.results || []).find((item: any) => {
+                const ct = String(item.trackName || "")
+                  .toLowerCase()
+                  .replace(/[\(\[][^\)\]]*[\)\]]/g, " ")
+                  .replace(/[^a-z0-9\s]+/g, " ")
+                  .replace(/\s+/g, " ")
+                  .trim();
+                return ct === normTarget;
+              });
+              if (match?.artistName) {
+                artist = String(match.artistName).trim();
+                const hdArt = String(match.artworkUrl100 || "").replace(
+                  /\d+x\d+bb\.(jpg|png)$/i,
+                  "1000x1000bb.jpg"
+                );
+                if (!artworkUrl && hdArt) {
+                  artworkUrl = sanitizeExternalUrl(hdArt) || undefined;
+                }
+              }
+            }
+          } catch {
+            // keep Spotify oEmbed fields even if iTunes search fails
+          }
+        }
+
         return {
           url: safeUrl,
           platform,
           platformLabel,
-          title: typeof data.title === "string" ? data.title.trim() : undefined,
-          artworkUrl: sanitizeExternalUrl(data.thumbnail_url) || undefined,
+          title,
+          artist,
+          artworkUrl,
           source: "oembed",
         };
       }
@@ -338,13 +382,18 @@ async function detectClientFallback(rawUrl: string): Promise<DetectedTrackResult
       if (res.ok) {
         const data = await res.json();
         const rawTitle = String(data.title || "").trim();
-        let artist = String(data.author_name || "").replace(/\s*-\s*Topic$/i, "").trim();
+        let artist: string | undefined = String(data.author_name || "").replace(/\s*-\s*Topic$/i, "").trim();
         let title = rawTitle.replace(/\s*[\(\[]\s*(official\s*(music\s*)?video|official\s*audio|lyric(s|al)?\s*video|visualizer)\s*[\)\]]/gi, "").trim();
+        const isLabel = /official|music|records|vevo|t-series|sony|zee|saregama|tips|yrf|india/i.test(artist || "");
         if (title.includes(" - ")) {
           const [left, ...rest] = title.split(" - ");
-          if (left && rest.length > 0 && /official|music|records|vevo|t-series|sony|zee/i.test(artist)) {
+          const right = rest.join(" - ").trim();
+          if (right.includes("|")) {
+            title = left.trim();
+            if (isLabel) artist = undefined;
+          } else if (left && right && isLabel) {
             artist = left.trim();
-            title = rest.join(" - ").trim();
+            title = right;
           }
         }
         return {
@@ -409,4 +458,94 @@ export async function detectLinksMetadata(rawUrls: string[]): Promise<DetectBatc
     })
   );
   return fallbackResults;
+}
+
+export interface ResolvedPlatformEntry {
+  url: string;
+  label: string;
+  exact: boolean;
+}
+
+export interface ResolveSearchLink {
+  platform: PlatformKey;
+  label: string;
+  url: string;
+}
+
+export interface ResolveCrossPlatformResponse {
+  inputType: "isrc" | "url" | "query";
+  isrc?: string;
+  title?: string;
+  artist?: string;
+  artworkUrl?: string;
+  links: Partial<Record<PlatformKey, ResolvedPlatformEntry>>;
+  searchLinks: ResolveSearchLink[];
+  configured?: {
+    spotifyApi: boolean;
+    youtubeApi: boolean;
+  };
+}
+
+export function isIsrcCode(raw: string): boolean {
+  const cleaned = String(raw || "").toUpperCase().replace(/[\s\-_]+/g, "").trim();
+  return /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(cleaned);
+}
+
+export async function resolveAllPlatforms(input: string): Promise<ResolveCrossPlatformResponse> {
+  const trimmed = String(input || "").trim();
+  if (!trimmed) {
+    throw new Error("Enter an ISRC code or a streaming link.");
+  }
+
+  const res = await fetch("/api/smartlink/resolve", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ input: trimmed }),
+    signal: AbortSignal.timeout(15000),
+  });
+
+  if (res.ok) {
+    return (await res.json()) as ResolveCrossPlatformResponse;
+  }
+
+  let errMsg = "Could not auto-find links for this input.";
+  try {
+    const errBody = await res.json();
+    if (errBody?.error) errMsg = String(errBody.error);
+  } catch {
+    // ignore non-JSON error
+  }
+
+  // Only fall back to client single-link detection if backend route returned 404 (static host)
+  if (res.status === 404 && !isIsrcCode(trimmed)) {
+    const single = await detectClientFallback(trimmed);
+    const links: Partial<Record<PlatformKey, ResolvedPlatformEntry>> = {
+      [single.platform]: {
+        url: single.url,
+        label: single.platformLabel,
+        exact: true,
+      },
+    };
+    const q = encodeURIComponent([single.title, single.artist].filter(Boolean).join(" "));
+    const searchLinks: ResolveSearchLink[] = q
+      ? [
+          { platform: "spotify" as PlatformKey, label: "Spotify", url: `https://open.spotify.com/search/${q}` },
+          { platform: "appleMusic" as PlatformKey, label: "Apple Music", url: `https://music.apple.com/search?term=${q}` },
+          { platform: "jioSaavn" as PlatformKey, label: "JioSaavn", url: `https://www.jiosaavn.com/search/song/${q}` },
+          { platform: "youtube" as PlatformKey, label: "YouTube", url: `https://www.youtube.com/results?search_query=${q}` },
+          { platform: "amazonMusic" as PlatformKey, label: "Amazon Music", url: `https://music.amazon.in/search/${q}` },
+          { platform: "gaana" as PlatformKey, label: "Gaana", url: `https://gaana.com/search/${q}` },
+        ].filter((c) => !links[c.platform])
+      : [];
+    return {
+      inputType: "url",
+      title: single.title,
+      artist: single.artist,
+      artworkUrl: single.artworkUrl,
+      links,
+      searchLinks,
+    };
+  }
+
+  throw new Error(errMsg);
 }

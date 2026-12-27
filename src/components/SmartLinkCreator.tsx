@@ -36,6 +36,9 @@ import {
   extractUrlsFromText,
   detectPlatformFromUrl,
   detectLinksMetadata,
+  resolveAllPlatforms,
+  isIsrcCode,
+  ResolveSearchLink,
   sanitizeExternalUrl,
   sanitizeArtworkUrl,
   slugifyTitle,
@@ -75,7 +78,9 @@ export default function SmartLinkCreator({
     tone: "success" | "info" | "error";
     message: string;
     platforms: PlatformKey[];
+    isrc?: string;
   } | null>(null);
+  const [quickSearchLinks, setQuickSearchLinks] = useState<ResolveSearchLink[]>([]);
 
   const [formData, setFormData] = useState({
     id: "",
@@ -378,18 +383,148 @@ export default function SmartLinkCreator({
     }
   };
 
+  const runCrossPlatformResolve = async (input: string) => {
+    setIsDetecting(true);
+    setDetectSummary(null);
+    setQuickSearchLinks([]);
+
+    try {
+      const resolved = await resolveAllPlatforms(input);
+      const matchedPlatforms = Object.keys(resolved.links || {}) as PlatformKey[];
+
+      let ytClaimed = Boolean(formData.youtubeUrl.trim());
+      for (const p of matchedPlatforms) {
+        const entry = resolved.links[p];
+        if (!entry?.url) continue;
+        const safeUrl = sanitizeExternalUrl(entry.url);
+        if (!safeUrl) continue;
+        if (p === "youtube") {
+          ytClaimed = true;
+          applyUrlToSlot("youtube", safeUrl);
+        } else if (p === "youtubeMusic") {
+          if (!ytClaimed) {
+            ytClaimed = true;
+            setFormData((prev) => ({ ...prev, youtubeUrl: safeUrl }));
+          } else {
+            applyUrlToSlot("youtubeMusic", safeUrl);
+          }
+        } else {
+          applyUrlToSlot(p, safeUrl);
+        }
+      }
+
+      const detectedFlags = { title: false, artist: false, artwork: false };
+      setFormData((prev) => {
+        const next = { ...prev };
+        if (resolved.title && !prev.title.trim()) {
+          next.title = resolved.title;
+          detectedFlags.title = true;
+          if (!slugManuallyEdited && !prev.id.trim()) {
+            const generatedSlug = slugifyTitle(resolved.title);
+            if (generatedSlug) next.id = generatedSlug;
+          }
+        }
+        if (resolved.artist && !prev.artist.trim()) {
+          next.artist = resolved.artist;
+          detectedFlags.artist = true;
+        }
+        if (resolved.artworkUrl && PRESET_ARTWORKS.includes(prev.artworkUrl)) {
+          const safeArt = sanitizeArtworkUrl(resolved.artworkUrl);
+          if (safeArt) {
+            next.artworkUrl = safeArt;
+            detectedFlags.artwork = true;
+          }
+        }
+        return next;
+      });
+
+      setAutoDetectedFields((prev) => ({
+        title: prev.title || detectedFlags.title,
+        artist: prev.artist || detectedFlags.artist,
+        artwork: prev.artwork || detectedFlags.artwork,
+      }));
+
+      setErrors((prev) => {
+        const copy = { ...prev };
+        if (matchedPlatforms.length > 0) delete copy.platforms;
+        if (detectedFlags.title) delete copy.title;
+        if (detectedFlags.artist) delete copy.artist;
+        return copy;
+      });
+
+      const validSearchLinks = (resolved.searchLinks || []).filter((s) =>
+        Boolean(sanitizeExternalUrl(s.url))
+      );
+      setQuickSearchLinks(validSearchLinks);
+
+      if (matchedPlatforms.length > 0 || resolved.title || resolved.artist) {
+        const parts: string[] = [];
+        if (matchedPlatforms.length > 0) {
+          parts.push(`found ${matchedPlatforms.length} direct platform link${matchedPlatforms.length > 1 ? "s" : ""}`);
+        }
+        if (resolved.title || resolved.artist || resolved.artworkUrl) {
+          parts.push("auto-filled track details");
+        }
+        const extraHint =
+          validSearchLinks.length > 0
+            ? " Use the quick-search chips below to grab any remaining platforms (like Amazon Music or Gaana)."
+            : "";
+        setDetectSummary({
+          tone: "success",
+          message: `Successfully ${parts.join(" & ")}.${extraHint}`,
+          platforms: matchedPlatforms,
+          isrc: resolved.isrc,
+        });
+        setQuickPasteText("");
+      } else {
+        setDetectSummary({
+          tone: "info",
+          message: "No exact match was found automatically. Try pasting a direct streaming link or fill in the title and artist manually.",
+          platforms: [],
+          isrc: resolved.isrc,
+        });
+      }
+    } catch (err: any) {
+      setDetectSummary({
+        tone: "error",
+        message: err?.message || "Could not look up this ISRC or link right now.",
+        platforms: [],
+      });
+    } finally {
+      setIsDetecting(false);
+    }
+  };
+
   const handleQuickDetectSubmit = async () => {
-    const urls = extractUrlsFromText(quickPasteText);
+    const trimmed = quickPasteText.trim();
+    if (!trimmed) return;
+    const urls = extractUrlsFromText(trimmed);
+    if (urls.length === 1 && !trimmed.includes("\n")) {
+      await runCrossPlatformResolve(urls[0]);
+      return;
+    }
+    if (urls.length === 0 && (isIsrcCode(trimmed) || trimmed.length >= 3)) {
+      await runCrossPlatformResolve(trimmed);
+      return;
+    }
     await runAutoDetect(urls, { forceOverwriteMeta: false });
   };
 
   const handleQuickPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const pasted = e.clipboardData.getData("text");
+    const pasted = e.clipboardData.getData("text").trim();
+    if (!pasted) return;
     const urls = extractUrlsFromText(pasted);
-    if (urls.length > 0) {
-      // Allow textarea to update briefly, then auto-detect immediately
+    if (urls.length === 1) {
+      setTimeout(() => {
+        runCrossPlatformResolve(urls[0]);
+      }, 60);
+    } else if (urls.length > 1) {
       setTimeout(() => {
         runAutoDetect(urls, { forceOverwriteMeta: false });
+      }, 60);
+    } else if (isIsrcCode(pasted)) {
+      setTimeout(() => {
+        runCrossPlatformResolve(pasted);
       }, 60);
     }
   };
@@ -593,6 +728,7 @@ export default function SmartLinkCreator({
         setExtraLinks([]);
         setQuickPasteText("");
         setDetectSummary(null);
+        setQuickSearchLinks([]);
         setSlugManuallyEdited(false);
         setAutoDetectedFields({ title: false, artist: false, artwork: false });
         setErrors({});
@@ -739,10 +875,10 @@ export default function SmartLinkCreator({
                 <div>
                   <h2 className="text-sm font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
                     <Wand2 className="h-4 w-4 text-cyan-400" />
-                    Step 1 — Paste Platform Links (Auto-Detect)
+                    Step 1 — Paste 1 Link, ISRC, or All Links
                   </h2>
                   <p className="text-xs text-gray-400 mt-1">
-                    Paste one link or multiple links (one per line). We detect the platform, song title, artist name, and cover artwork automatically.
+                    Enter your track&apos;s <strong className="text-gray-200">ISRC code</strong> (e.g. <span className="font-mono text-cyan-300">INZ031410467</span>), a <strong className="text-gray-200">single link</strong>, or multiple links to auto-find matching platforms, title, artist name &amp; cover art.
                   </p>
                 </div>
               </div>
@@ -753,12 +889,12 @@ export default function SmartLinkCreator({
                   value={quickPasteText}
                   onChange={(e) => setQuickPasteText(e.target.value)}
                   onPaste={handleQuickPaste}
-                  placeholder={`Paste Spotify, Apple Music, YouTube, JioSaavn, SoundCloud, Deezer, Amazon Music links here...\nExample: https://open.spotify.com/track/...`}
+                  placeholder={`Paste an ISRC code (e.g. USRC11700308), one streaming link, or multiple links (one per line)...`}
                   className="w-full bg-[#07070B]/90 border border-white/10 focus:border-purple-500/70 rounded-xl p-3.5 text-xs font-mono text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 resize-y transition-all"
                 />
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex flex-wrap gap-1.5 text-[10px] text-gray-400 font-medium">
-                    {["Spotify", "Apple Music", "YouTube", "JioSaavn", "SoundCloud", "Deezer", "Amazon Music", "+ more"].map(
+                    {["ISRC Lookup", "Spotify", "Apple Music", "JioSaavn", "Deezer", "YouTube", "Amazon Music", "Gaana"].map(
                       (name) => (
                         <span
                           key={name}
@@ -778,12 +914,12 @@ export default function SmartLinkCreator({
                     {isDetecting ? (
                       <>
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Detecting...
+                        Finding Links...
                       </>
                     ) : (
                       <>
                         <Sparkles className="h-3.5 w-3.5" />
-                        Detect &amp; Fill
+                        Auto-Find &amp; Fill
                       </>
                     )}
                   </button>
@@ -805,10 +941,15 @@ export default function SmartLinkCreator({
                   ) : (
                     <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                   )}
-                  <div className="space-y-1.5 min-w-0">
+                  <div className="space-y-2 min-w-0 flex-1">
                     <p className="font-medium leading-relaxed">{detectSummary.message}</p>
-                    {detectSummary.platforms.length > 0 && (
+                    {(detectSummary.platforms.length > 0 || detectSummary.isrc) && (
                       <div className="flex flex-wrap gap-1.5">
+                        {detectSummary.isrc && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-purple-500/20 border border-purple-400/30 text-[10px] font-mono font-bold text-purple-200">
+                            ISRC: {detectSummary.isrc}
+                          </span>
+                        )}
                         {detectSummary.platforms.map((p) => (
                           <span
                             key={p}
@@ -823,6 +964,32 @@ export default function SmartLinkCreator({
                         ))}
                       </div>
                     )}
+                  </div>
+                </div>
+              )}
+
+              {quickSearchLinks.length > 0 && (
+                <div className="p-3 rounded-xl bg-black/35 border border-white/10 space-y-2">
+                  <p className="text-[11px] font-semibold text-gray-300">
+                    Quick-find remaining platforms (opens search in new tab — paste URL in Step 2):
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {quickSearchLinks.map((item) => (
+                      <a
+                        key={`${item.platform}-${item.url}`}
+                        href={sanitizeExternalUrl(item.url)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-[11px] font-semibold text-gray-200 hover:text-white transition-all"
+                      >
+                        <span
+                          className="w-1.5 h-1.5 rounded-full"
+                          style={{ backgroundColor: getPlatformIconDotColor(item.platform) }}
+                        />
+                        Find on {item.label}
+                        <ExternalLink className="h-2.5 w-2.5 text-gray-400" />
+                      </a>
+                    ))}
                   </div>
                 </div>
               )}
