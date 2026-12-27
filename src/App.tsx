@@ -17,6 +17,33 @@ import { syncOffersFromSupabase } from "./lib/pricing";
 
 import FreeDistributionPage from "./components/FreeDistributionPage";
 import DashboardModal from "./components/DashboardModal";
+import SmartLinkCreator from "./components/SmartLinkCreator";
+import SmartLinkViewer from "./components/SmartLinkViewer";
+
+type AppRoute =
+  | "home"
+  | "admin"
+  | "single-track-distribute"
+  | "free-distribution"
+  | "smartlink"
+  | "smartlink-view";
+
+function extractSmartLinkSlug(): string {
+  const path = window.location.pathname;
+  const hash = window.location.hash;
+  const search = new URLSearchParams(window.location.search);
+
+  const pathMatch = path.match(/^\/s\/([^/?#]+)/i);
+  if (pathMatch?.[1]) return decodeURIComponent(pathMatch[1]);
+
+  const hashMatch = hash.match(/^#\/?s\/([^/?#]+)/i);
+  if (hashMatch?.[1]) return decodeURIComponent(hashMatch[1]);
+
+  const param = search.get("s");
+  if (param) return param.trim();
+
+  return "";
+}
 
 export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
@@ -25,8 +52,10 @@ export default function App() {
   const [isAnnualPlan, setIsAnnualPlan] = useState(true);
   const [selectedSingleTrackPlan, setSelectedSingleTrackPlan] = useState<"basic" | "pro" | "elite">("pro");
 
-  // Route resolver helper supporting paths, hashes (#/free, #free), and query params (?page=free, ?form=free)
-  const resolveRoute = (): "home" | "admin" | "single-track-distribute" | "free-distribution" => {
+  const [activeSmartLinkSlug, setActiveSmartLinkSlug] = useState<string>(extractSmartLinkSlug);
+
+  // Route resolver helper supporting paths, hashes, and query params
+  const resolveRoute = (): AppRoute => {
     const path = window.location.pathname.toLowerCase();
     const hash = window.location.hash.toLowerCase();
     const search = new URLSearchParams(window.location.search);
@@ -34,6 +63,30 @@ export default function App() {
 
     if (path === "/admin" || path.startsWith("/admin") || hash === "#admin" || hash === "#/admin" || pageParam === "admin") {
       return "admin";
+    }
+    if (
+      path.startsWith("/s/") ||
+      hash.startsWith("#/s/") ||
+      hash.startsWith("#s/") ||
+      search.get("s")
+    ) {
+      return "smartlink-view";
+    }
+    if (
+      path === "/smartlink" ||
+      path === "/smartlinks" ||
+      path === "/smart-link" ||
+      path === "/smart-links" ||
+      path === "/make-smartlink" ||
+      path.startsWith("/smartlink/") ||
+      hash === "#smartlink" ||
+      hash === "#/smartlink" ||
+      hash === "#smart-link" ||
+      hash === "#/smart-link" ||
+      pageParam === "smartlink" ||
+      pageParam === "smartlinks"
+    ) {
+      return "smartlink";
     }
     if (
       path === "/distribute-single" || 
@@ -62,7 +115,7 @@ export default function App() {
   };
 
   // Client-side Router State (Instant synchronous resolution on initial mount)
-  const [currentRoute, setCurrentRoute] = useState<"home" | "admin" | "single-track-distribute" | "free-distribution">(resolveRoute);
+  const [currentRoute, setCurrentRoute] = useState<AppRoute>(resolveRoute);
 
   // Auto-open application or dashboard modal if direct link /apply, /dashboard, etc. is accessed
   useEffect(() => {
@@ -87,6 +140,7 @@ export default function App() {
   // Sync state transitions on window popstate/hashchange
   useEffect(() => {
     const handlePopState = () => {
+      setActiveSmartLinkSlug(extractSmartLinkSlug());
       setCurrentRoute(resolveRoute());
     };
     window.addEventListener("popstate", handlePopState);
@@ -108,6 +162,11 @@ export default function App() {
           e.preventDefault();
           setCurrentRoute("admin");
           window.history.pushState({}, "", "/admin");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } else if (href === "/smartlink") {
+          e.preventDefault();
+          setCurrentRoute("smartlink");
+          window.history.pushState({}, "", "/smartlink");
           window.scrollTo({ top: 0, behavior: "smooth" });
         } else if (href === "/") {
           e.preventDefault();
@@ -169,10 +228,28 @@ export default function App() {
       }
     };
 
+    const handleOpenSmartLink = () => {
+      setCurrentRoute("smartlink");
+      window.history.pushState({}, "", "/smartlink");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const handleOpenSmartLinkView = (e: Event) => {
+      const customEvent = e as CustomEvent<{ slug?: string }>;
+      const slug = (customEvent.detail?.slug || "").trim();
+      if (!slug) return;
+      setActiveSmartLinkSlug(slug);
+      setCurrentRoute("smartlink-view");
+      window.history.pushState({}, "", `/s/${encodeURIComponent(slug)}`);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
     window.addEventListener("open-apply-modal", handleOpenModal);
     window.addEventListener("open-free-modal", handleOpenFreeModal);
     window.addEventListener("open-dashboard-modal", handleOpenDashboardModal);
     window.addEventListener("open-single-track-distribute", handleOpenSingleTrack);
+    window.addEventListener("open-smartlink", handleOpenSmartLink);
+    window.addEventListener("open-smartlink-view", handleOpenSmartLinkView);
     window.addEventListener("open-admin-portal-secret", handleOpenAdminSecret);
     window.addEventListener("keydown", handleKeyDown);
     return () => {
@@ -180,12 +257,14 @@ export default function App() {
       window.removeEventListener("open-free-modal", handleOpenFreeModal);
       window.removeEventListener("open-dashboard-modal", handleOpenDashboardModal);
       window.removeEventListener("open-single-track-distribute", handleOpenSingleTrack);
+      window.removeEventListener("open-smartlink", handleOpenSmartLink);
+      window.removeEventListener("open-smartlink-view", handleOpenSmartLinkView);
       window.removeEventListener("open-admin-portal-secret", handleOpenAdminSecret);
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
 
-  const navigateTo = (route: "home" | "admin" | "single-track-distribute" | "free-distribution") => {
+  const navigateTo = (route: AppRoute, slug?: string) => {
     setCurrentRoute(route);
     let newPath = "/";
     if (route === "admin") {
@@ -194,6 +273,11 @@ export default function App() {
       newPath = "/distribute-single";
     } else if (route === "free-distribution") {
       newPath = "/free";
+    } else if (route === "smartlink") {
+      newPath = "/smartlink";
+    } else if (route === "smartlink-view" && slug) {
+      setActiveSmartLinkSlug(slug);
+      newPath = `/s/${encodeURIComponent(slug)}`;
     }
     window.history.pushState({}, "", newPath);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -205,6 +289,41 @@ export default function App() {
 
   if (currentRoute === "free-distribution") {
     return <FreeDistributionPage onBackToMain={() => navigateTo("home")} />;
+  }
+
+  if (currentRoute === "smartlink-view") {
+    return (
+      <SmartLinkViewer
+        id={activeSmartLinkSlug}
+        onBackToMain={() => navigateTo("home")}
+        onCreateOwn={() => navigateTo("smartlink")}
+      />
+    );
+  }
+
+  if (currentRoute === "smartlink") {
+    return (
+      <div className="min-h-screen bg-[#0B0B0F] text-white flex flex-col relative font-sans overflow-x-clip">
+        <Navbar />
+        <main className="flex-grow">
+          <SmartLinkCreator
+            onBackToMain={() => navigateTo("home")}
+            onOpenViewer={(slug) => navigateTo("smartlink-view", slug)}
+          />
+        </main>
+        <Footer />
+        <DashboardModal
+          isOpen={dashboardModalOpen}
+          onClose={() => setDashboardModalOpen(false)}
+        />
+        <ApplicationModal
+          isOpen={modalOpen}
+          onClose={() => setModalOpen(false)}
+          initialPlanId={selectedPlanId}
+          initialIsAnnual={isAnnualPlan}
+        />
+      </div>
+    );
   }
 
   if (currentRoute === "single-track-distribute") {

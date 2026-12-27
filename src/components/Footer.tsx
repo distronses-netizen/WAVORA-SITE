@@ -39,6 +39,7 @@ export default function Footer() {
     {
       title: "Artist Resources",
       links: [
+        { label: "Make Smart Link", href: "/smartlink", action: "open-smartlink" },
         { label: "Royalties Forecast", href: "#pricing" },
         { label: "Mastering Studio", href: "https://master.wavora.live", external: true }
       ]
@@ -157,6 +158,9 @@ export default function Footer() {
                           } else if (link.action === "open-free-modal") {
                             e.preventDefault();
                             window.dispatchEvent(new CustomEvent("open-free-modal"));
+                          } else if (link.action === "open-smartlink") {
+                            e.preventDefault();
+                            window.dispatchEvent(new CustomEvent("open-smartlink"));
                           }
                         }}
                         className="text-gray-400 hover:text-white transition-colors cursor-pointer"

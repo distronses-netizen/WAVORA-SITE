@@ -108,6 +108,7 @@ CREATE TABLE smart_links (
     apple_music_url TEXT,
     jio_saavn_url TEXT,
     youtube_url TEXT,
+    extra_links JSONB DEFAULT '[]'::jsonb,
     visits INT DEFAULT 0 NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );

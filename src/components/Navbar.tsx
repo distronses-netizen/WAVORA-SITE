@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { Menu, X, Music, Disc, Sparkles, LayoutDashboard } from "lucide-react";
+import { Menu, X, Music, Disc, Sparkles, LayoutDashboard, Link2 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import Logo from "./Logo";
 
@@ -37,8 +37,8 @@ export default function Navbar() {
   const navLinks: NavLink[] = [
     { name: "About", href: "#about", hash: "about", icon: Disc, external: false },
     { name: "Distribution & Pricing", href: "#pricing", hash: "pricing", icon: Music, external: false },
+    { name: "Smart Link", href: "/smartlink", hash: "", icon: Link2, external: false, action: "smartlink" },
     { name: "Mastering", href: "https://master.wavora.live", hash: "", icon: Sparkles, external: true },
-    { name: "Dashboard", href: "#dashboard", hash: "", icon: LayoutDashboard, external: false, action: "dashboard-modal" },
   ];
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, link: NavLink) => {
@@ -54,6 +54,11 @@ export default function Navbar() {
     if (link.action === "free-modal") {
       e.preventDefault();
       window.dispatchEvent(new CustomEvent("open-free-modal"));
+      return;
+    }
+    if (link.action === "smartlink") {
+      e.preventDefault();
+      window.dispatchEvent(new CustomEvent("open-smartlink"));
       return;
     }
     if (link.hash) {
@@ -199,6 +204,13 @@ export default function Navbar() {
                       e.preventDefault();
                       setTimeout(() => {
                         window.dispatchEvent(new CustomEvent("open-free-modal"));
+                      }, 100);
+                      return;
+                    }
+                    if (link.action === "smartlink") {
+                      e.preventDefault();
+                      setTimeout(() => {
+                        window.dispatchEvent(new CustomEvent("open-smartlink"));
                       }, 100);
                       return;
                     }

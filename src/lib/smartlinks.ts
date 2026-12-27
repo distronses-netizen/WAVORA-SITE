@@ -3,26 +3,35 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { supabase } from "./supabase";
+import { PlatformKey, sanitizeArtworkUrl, sanitizeExternalUrl } from "./smartlinkDetector";
+
+export interface ExtraPlatformLink {
+  platform: PlatformKey;
+  label: string;
+  url: string;
+}
+
 export interface SmartLink {
   id: string; // URL slug e.g. "electro-rush"
   title: string;
   artist: string;
-  artworkUrl: string; // Base64 or template URL
+  artworkUrl: string; // Base64 or remote URL
   description: string;
   spotifyUrl: string;
   appleMusicUrl: string;
   jioSaavnUrl: string;
   youtubeUrl?: string;
+  extraLinks?: ExtraPlatformLink[];
   visits: number;
   createdAt: string;
 }
 
-// Preset modern mock artworks that look stunning (Gradient placeholders/patterns in SVG dataurls, or stunning canvas style templates)
 export const PRESET_ARTWORKS = [
-  "https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?q=80&w=600&auto=format&fit=crop", // Neon Synthwave
-  "https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?q=80&w=600&auto=format&fit=crop", // Orange Sand Dunes
-  "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=600&auto=format&fit=crop", // Purple Neon Concert
-  "https://images.unsplash.com/photo-1557672172-298e090bd0f1?q=80&w=600&auto=format&fit=crop", // Abstract Fluid Art
+  "https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?q=80&w=600&auto=format&fit=crop",
+  "https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?q=80&w=600&auto=format&fit=crop",
+  "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=600&auto=format&fit=crop",
+  "https://images.unsplash.com/photo-1557672172-298e090bd0f1?q=80&w=600&auto=format&fit=crop",
 ];
 
 const DEFAULT_LINKS: SmartLink[] = [
@@ -36,8 +45,9 @@ const DEFAULT_LINKS: SmartLink[] = [
     appleMusicUrl: "https://music.apple.com/us/album/electro-rush-single/1234567890",
     jioSaavnUrl: "https://www.jiosaavn.com/song/electro-rush/RlteByRZXgQ",
     youtubeUrl: "https://youtube.com/watch?v=dQw4w9WgXcQ",
+    extraLinks: [],
     visits: 342,
-    createdAt: new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString()
+    createdAt: new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString(),
   },
   {
     id: "raga-blue",
@@ -49,12 +59,61 @@ const DEFAULT_LINKS: SmartLink[] = [
     appleMusicUrl: "https://music.apple.com/us/album/raga-blue-single/987654321",
     jioSaavnUrl: "https://www.jiosaavn.com/song/raga-blue/AlFeBCRZ",
     youtubeUrl: "https://youtube.com/watch?v=dQw4w9WgXcQ",
+    extraLinks: [],
     visits: 198,
-    createdAt: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString()
-  }
+    createdAt: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString(),
+  },
 ];
 
-import { supabase } from "./supabase";
+const EXTRA_LINKS_STORAGE_KEY = "wavora_smart_links_extra";
+
+function readExtraLinksMap(): Record<string, ExtraPlatformLink[]> {
+  try {
+    const raw = localStorage.getItem(EXTRA_LINKS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveExtraLinksForSlug(slug: string, extraLinks?: ExtraPlatformLink[]) {
+  try {
+    const map = readExtraLinksMap();
+    if (extraLinks && extraLinks.length > 0) {
+      map[slug.toLowerCase()] = extraLinks;
+    } else {
+      delete map[slug.toLowerCase()];
+    }
+    localStorage.setItem(EXTRA_LINKS_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function normalizeExtraLinks(raw: unknown): ExtraPlatformLink[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is ExtraPlatformLink => Boolean(item && typeof item === "object"))
+    .map((item) => ({
+      platform: (item.platform || "other") as PlatformKey,
+      label: String(item.label || "Music Link").slice(0, 60),
+      url: sanitizeExternalUrl(item.url),
+    }))
+    .filter((item) => Boolean(item.url));
+}
+
+export function getPublicSmartLinkUrl(slug: string): string {
+  const safeSlug = encodeURIComponent(slug.toLowerCase().trim());
+  const isLocal =
+    typeof window !== "undefined" &&
+    (window.location.host.includes(".run.app") ||
+      window.location.host.includes("localhost") ||
+      window.location.host.includes("127.0.0.1"));
+  if (isLocal) {
+    return `${window.location.protocol}//${window.location.host}/s/${safeSlug}`;
+  }
+  return `https://wavora.live/s/${safeSlug}`;
+}
 
 export function getSmartLinks(): SmartLink[] {
   const stored = localStorage.getItem("wavora_smart_links");
@@ -63,8 +122,17 @@ export function getSmartLinks(): SmartLink[] {
     return DEFAULT_LINKS;
   }
   try {
-    return JSON.parse(stored);
-  } catch (err) {
+    const parsed = JSON.parse(stored);
+    if (!Array.isArray(parsed)) return DEFAULT_LINKS;
+    const extraMap = readExtraLinksMap();
+    return parsed.map((item: SmartLink) => ({
+      ...item,
+      extraLinks:
+        Array.isArray(item.extraLinks) && item.extraLinks.length > 0
+          ? normalizeExtraLinks(item.extraLinks)
+          : extraMap[String(item.id || "").toLowerCase()] || [],
+    }));
+  } catch {
     return DEFAULT_LINKS;
   }
 }
@@ -76,37 +144,49 @@ export function saveSmartLinks(links: SmartLink[]) {
 
 // Convert DB row (snake_case) from Supabase to client SmartLink (camelCase)
 export function mapDbRowToSmartLink(row: any): SmartLink {
+  const slug = String(row.id || "").toLowerCase();
+  const extraMap = readExtraLinksMap();
+  const dbExtra = normalizeExtraLinks(row.extra_links);
   return {
     id: row.id,
-    title: row.title,
-    artist: row.artist,
-    artworkUrl: row.artwork_url || PRESET_ARTWORKS[0],
+    title: String(row.title || ""),
+    artist: String(row.artist || ""),
+    artworkUrl: sanitizeArtworkUrl(row.artwork_url) || PRESET_ARTWORKS[0],
     description: row.description || "",
-    spotifyUrl: row.spotify_url || "",
-    appleMusicUrl: row.apple_music_url || "",
-    jioSaavnUrl: row.jio_saavn_url || "",
-    youtubeUrl: row.youtube_url || "",
+    spotifyUrl: sanitizeExternalUrl(row.spotify_url),
+    appleMusicUrl: sanitizeExternalUrl(row.apple_music_url),
+    jioSaavnUrl: sanitizeExternalUrl(row.jio_saavn_url),
+    youtubeUrl: sanitizeExternalUrl(row.youtube_url) || undefined,
+    extraLinks: dbExtra.length > 0 ? dbExtra : extraMap[slug] || [],
     visits: Number(row.visits || 0),
-    createdAt: row.created_at || new Date().toISOString()
+    createdAt: row.created_at || new Date().toISOString(),
   };
 }
 
 // Convert SmartLink back to DB row format for inserting
-export function mapSmartLinkToDbRow(link: SmartLink, userId?: string | null) {
-  return {
+export function mapSmartLinkToDbRow(
+  link: SmartLink,
+  userId?: string | null,
+  includeExtraLinks = true
+) {
+  const baseRow: Record<string, any> = {
     id: link.id,
     user_id: userId || null,
     title: link.title,
     artist: link.artist,
-    artwork_url: link.artworkUrl,
+    artwork_url: sanitizeArtworkUrl(link.artworkUrl) || PRESET_ARTWORKS[0],
     description: link.description || null,
-    spotify_url: link.spotifyUrl || null,
-    apple_music_url: link.appleMusicUrl || null,
-    jio_saavn_url: link.jioSaavnUrl || null,
-    youtube_url: link.youtubeUrl || null,
+    spotify_url: sanitizeExternalUrl(link.spotifyUrl) || null,
+    apple_music_url: sanitizeExternalUrl(link.appleMusicUrl) || null,
+    jio_saavn_url: sanitizeExternalUrl(link.jioSaavnUrl) || null,
+    youtube_url: sanitizeExternalUrl(link.youtubeUrl) || null,
     visits: link.visits,
-    created_at: link.createdAt
+    created_at: link.createdAt,
   };
+  if (includeExtraLinks) {
+    baseRow.extra_links = normalizeExtraLinks(link.extraLinks);
+  }
+  return baseRow;
 }
 
 // Fetch all dynamic links from Supabase and sync with localStorage
@@ -136,22 +216,20 @@ export async function getSmartLinksFromSupabase(): Promise<SmartLink[]> {
 
 export function incrementSmartLinkVisits(id: string): SmartLink | null {
   const links = getSmartLinks();
-  const index = links.findIndex(l => l.id.toLowerCase() === id.toLowerCase().trim());
+  const index = links.findIndex((l) => l.id.toLowerCase() === id.toLowerCase().trim());
   if (index === -1) return null;
-  
+
   links[index].visits += 1;
   saveSmartLinks(links);
   return links[index];
 }
 
-// Async remote increment of visit logs in Supabase
+// Fetch single smart link by slug (Supabase first, local fallback) and increment visit count
 export async function incrementSmartLinkVisitsInSupabase(id: string): Promise<SmartLink | null> {
   const slug = id.toLowerCase().trim();
-  // Always trigger quick optimistic response locally
   const localResult = incrementSmartLinkVisits(slug);
 
   try {
-    // 1. Fetch current status of smart link
     const { data: current, error: getError } = await supabase
       .from("smart_links")
       .select("*")
@@ -159,11 +237,9 @@ export async function incrementSmartLinkVisitsInSupabase(id: string): Promise<Sm
       .maybeSingle();
 
     if (getError || !current) {
-      console.warn("Could not find smart link to increment on Supabase. Falling back to local values.", getError);
       return localResult;
     }
 
-    // 2. Increment remote database counter
     const nextVisits = Number(current.visits || 0) + 1;
     const { data: updated, error: updateError } = await supabase
       .from("smart_links")
@@ -172,65 +248,76 @@ export async function incrementSmartLinkVisitsInSupabase(id: string): Promise<Sm
       .select()
       .maybeSingle();
 
-    if (updateError || !updated) {
-      console.warn("Supabase visits update failed:", updateError);
-      return localResult;
-    }
-
-    const mapped = mapDbRowToSmartLink(updated);
-    // Sync local storage item with fresh remote value
+    const mapped = mapDbRowToSmartLink(updateError || !updated ? { ...current, visits: nextVisits } : updated);
     const localLinks = getSmartLinks();
-    const idx = localLinks.findIndex(l => l.id.toLowerCase() === slug);
+    const idx = localLinks.findIndex((l) => l.id.toLowerCase() === slug);
     if (idx !== -1) {
       localLinks[idx] = mapped;
-      saveSmartLinks(localLinks);
+    } else {
+      localLinks.unshift(mapped);
     }
+    saveSmartLinks(localLinks);
     return mapped;
   } catch (e) {
-    console.warn("Exception during visits scale calculation:", e);
+    console.warn("Exception during visits update:", e);
     return localResult;
   }
 }
 
-export function createSmartLink(link: Omit<SmartLink, "visits" | "createdAt">): { success: boolean; error?: string } {
+export function createSmartLink(
+  link: Omit<SmartLink, "visits" | "createdAt">
+): { success: boolean; error?: string; slug?: string } {
   const links = getSmartLinks();
-  
-  // Validate ID format (alphanumeric, dashes, no spaces)
+  const slug = link.id.toLowerCase().trim();
+
   const slugRegex = /^[a-z0-9-_]+$/i;
-  if (!slugRegex.test(link.id)) {
-    return { success: false, error: "Link identifier must contain only letters, numbers, hyphens, and underscores." };
+  if (!slugRegex.test(slug)) {
+    return {
+      success: false,
+      error: "Link identifier must contain only letters, numbers, hyphens, and underscores.",
+    };
   }
-  
-  // Check if slug taken (case insensitive)
-  const exists = links.some(l => l.id.toLowerCase() === link.id.toLowerCase());
+
+  const exists = links.some((l) => l.id.toLowerCase() === slug);
   if (exists) {
     return { success: false, error: "This URL handle is already taken. Try a different one!" };
   }
 
+  const extraLinks = normalizeExtraLinks(link.extraLinks);
   const newLink: SmartLink = {
     ...link,
+    id: slug,
+    artworkUrl: sanitizeArtworkUrl(link.artworkUrl) || PRESET_ARTWORKS[0],
+    spotifyUrl: sanitizeExternalUrl(link.spotifyUrl),
+    appleMusicUrl: sanitizeExternalUrl(link.appleMusicUrl),
+    jioSaavnUrl: sanitizeExternalUrl(link.jioSaavnUrl),
+    youtubeUrl: sanitizeExternalUrl(link.youtubeUrl) || undefined,
+    extraLinks,
     visits: 0,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   };
 
+  saveExtraLinksForSlug(slug, extraLinks);
   links.unshift(newLink);
   saveSmartLinks(links);
-  return { success: true };
+  return { success: true, slug };
 }
 
-// Async insert of Smart Links to Supabase database
+// Async insert of Smart Links to Supabase database (gracefully handles missing extra_links column)
 export async function createSmartLinkInSupabase(
   link: Omit<SmartLink, "visits" | "createdAt">
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; slug?: string; savedRemote?: boolean }> {
   const slug = link.id.toLowerCase().trim();
   const slugRegex = /^[a-z0-9-_]+$/i;
-  
+
   if (!slugRegex.test(slug)) {
-    return { success: false, error: "Link identifier must contain only letters, numbers, hyphens, and underscores." };
+    return {
+      success: false,
+      error: "Link identifier must contain only letters, numbers, hyphens, and underscores.",
+    };
   }
 
   try {
-    // 1. Verify availability on Supabase first
     const { data: existing, error: checkError } = await supabase
       .from("smart_links")
       .select("id")
@@ -245,50 +332,73 @@ export async function createSmartLinkInSupabase(
       return { success: false, error: "This URL handle is already taken. Try a different one!" };
     }
 
-    // 2. Fetch current verified session context
     let userId: string | null = null;
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (user) userId = user.id;
-    } catch (_) {}
+    } catch {
+      // unauthenticated artist flow is allowed by RLS policy
+    }
 
-    // 3. Setup core payload
+    const extraLinks = normalizeExtraLinks(link.extraLinks);
     const newLink: SmartLink = {
       ...link,
       id: slug,
+      artworkUrl: sanitizeArtworkUrl(link.artworkUrl) || PRESET_ARTWORKS[0],
+      spotifyUrl: sanitizeExternalUrl(link.spotifyUrl),
+      appleMusicUrl: sanitizeExternalUrl(link.appleMusicUrl),
+      jioSaavnUrl: sanitizeExternalUrl(link.jioSaavnUrl),
+      youtubeUrl: sanitizeExternalUrl(link.youtubeUrl) || undefined,
+      extraLinks,
       visits: 0,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     };
 
-    const dbRow = mapSmartLinkToDbRow(newLink, userId);
-    
-    // 4. Save to remote table
-    const { error: insertError } = await supabase.from("smart_links").insert([dbRow]);
+    // First attempt with extra_links column
+    let insertResult = await supabase
+      .from("smart_links")
+      .insert([mapSmartLinkToDbRow(newLink, userId, true)]);
 
-    if (insertError) {
-      console.warn("Supabase insert error. Saving to local database fallback.", insertError);
-      return createSmartLink(link);
+    // Retry without extra_links if the live Supabase table hasn't added that column yet
+    if (
+      insertResult.error &&
+      /extra_links|PGRST204|column/i.test(
+        `${insertResult.error.code || ""} ${insertResult.error.message || ""}`
+      )
+    ) {
+      insertResult = await supabase
+        .from("smart_links")
+        .insert([mapSmartLinkToDbRow(newLink, userId, false)]);
     }
 
-    // 5. Save local state inline to match immediately
-    const localLinks = getSmartLinks();
+    if (insertResult.error) {
+      console.warn("Supabase insert error. Saving locally as fallback.", insertResult.error);
+      const localRes = createSmartLink(newLink);
+      return { ...localRes, savedRemote: false };
+    }
+
+    saveExtraLinksForSlug(slug, extraLinks);
+    const localLinks = getSmartLinks().filter((l) => l.id.toLowerCase() !== slug);
     localLinks.unshift(newLink);
     saveSmartLinks(localLinks);
 
-    return { success: true };
+    return { success: true, slug, savedRemote: true };
   } catch (err) {
-    console.warn("Exception raised during Supabase campaign setup:", err);
-    return createSmartLink(link);
+    console.warn("Exception raised during Supabase smart link creation:", err);
+    const localRes = createSmartLink(link);
+    return { ...localRes, savedRemote: false };
   }
 }
 
 export function deleteSmartLink(id: string) {
   const links = getSmartLinks();
-  const filtered = links.filter(l => l.id !== id);
+  const filtered = links.filter((l) => l.id !== id);
+  saveExtraLinksForSlug(id, undefined);
   saveSmartLinks(filtered);
 }
 
-// Async remote deletion of campaign on Supabase
 export async function deleteSmartLinkFromSupabase(id: string) {
   deleteSmartLink(id);
   try {
