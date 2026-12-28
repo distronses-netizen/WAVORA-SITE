@@ -21,6 +21,7 @@ import {
   X,
   RefreshCw,
   Share2,
+  Search,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -37,6 +38,8 @@ import {
   detectPlatformFromUrl,
   detectLinksMetadata,
   resolveAllPlatforms,
+  searchExactSongs,
+  SongSearchCandidate,
   isIsrcCode,
   ResolveSearchLink,
   sanitizeExternalUrl,
@@ -67,12 +70,22 @@ function getPlatformIconDotColor(platform: PlatformKey): string {
   return PLATFORM_META[platform]?.color || "#A855F7";
 }
 
+function formatDuration(sec?: number): string {
+  if (!sec || !Number.isFinite(sec) || sec <= 0) return "";
+  const total = Math.round(sec);
+  const mins = Math.floor(total / 60);
+  const rem = total % 60;
+  return `${mins}:${String(rem).padStart(2, "0")}`;
+}
+
 export default function SmartLinkCreator({
   onBackToMain,
   onOpenViewer,
 }: SmartLinkCreatorProps) {
   const [quickPasteText, setQuickPasteText] = useState("");
   const [isDetecting, setIsDetecting] = useState(false);
+  const [isSearchingCandidates, setIsSearchingCandidates] = useState(false);
+  const [searchCandidates, setSearchCandidates] = useState<SongSearchCandidate[]>([]);
   const [detectingField, setDetectingField] = useState<string | null>(null);
   const [detectSummary, setDetectSummary] = useState<{
     tone: "success" | "info" | "error";
@@ -385,9 +398,13 @@ export default function SmartLinkCreator({
   };
 
   const handleResetComposer = () => {
+    resolveSeqRef.current++;
     setQuickPasteText("");
     setDetectSummary(null);
     setQuickSearchLinks([]);
+    setSearchCandidates([]);
+    setIsSearchingCandidates(false);
+    setIsDetecting(false);
     setFormData({
       id: "",
       title: "",
@@ -408,6 +425,8 @@ export default function SmartLinkCreator({
   const runCrossPlatformResolve = async (input: string) => {
     const seq = ++resolveSeqRef.current;
     setIsDetecting(true);
+    setIsSearchingCandidates(false);
+    setSearchCandidates([]);
     setDetectSummary(null);
     setQuickSearchLinks([]);
 
@@ -530,6 +549,11 @@ export default function SmartLinkCreator({
     }
   };
 
+  const handleSelectCandidate = async (candidate: SongSearchCandidate) => {
+    setQuickPasteText(candidate.url);
+    await runCrossPlatformResolve(candidate.url);
+  };
+
   const handleQuickDetectSubmit = async () => {
     const trimmed = quickPasteText.trim();
     if (!trimmed) return;
@@ -538,10 +562,44 @@ export default function SmartLinkCreator({
       await runCrossPlatformResolve(urls[0]);
       return;
     }
-    if (urls.length === 0 && (isIsrcCode(trimmed) || trimmed.length >= 2)) {
+    if (urls.length === 0 && isIsrcCode(trimmed)) {
       await runCrossPlatformResolve(trimmed);
       return;
     }
+    if (urls.length === 0 && trimmed.length >= 2) {
+      const seq = ++resolveSeqRef.current;
+      setIsSearchingCandidates(true);
+      setDetectSummary(null);
+      setQuickSearchLinks([]);
+      setSearchCandidates([]);
+      try {
+        const candidates = await searchExactSongs(trimmed);
+        if (seq !== resolveSeqRef.current) return;
+        if (candidates.length === 0) {
+          setDetectSummary({
+            tone: "info",
+            message:
+              "No exact track found for that name. Try typing Song Name + Artist Name, or paste your ISRC / streaming link directly.",
+            platforms: [],
+          });
+        } else {
+          setSearchCandidates(candidates);
+        }
+      } catch {
+        if (seq !== resolveSeqRef.current) return;
+        setDetectSummary({
+          tone: "error",
+          message: "Could not search tracks right now. Paste a direct streaming link or ISRC code instead.",
+          platforms: [],
+        });
+      } finally {
+        if (seq === resolveSeqRef.current) {
+          setIsSearchingCandidates(false);
+        }
+      }
+      return;
+    }
+    setSearchCandidates([]);
     await runAutoDetect(urls, { forceOverwriteMeta: true });
   };
 
@@ -551,14 +609,17 @@ export default function SmartLinkCreator({
     const urls = extractUrlsFromText(pasted);
     if (urls.length === 1) {
       e.preventDefault();
+      setSearchCandidates([]);
       setQuickPasteText(urls[0]);
       void runCrossPlatformResolve(urls[0]);
     } else if (urls.length > 1) {
       e.preventDefault();
+      setSearchCandidates([]);
       setQuickPasteText(urls.join("\n"));
       void runAutoDetect(urls, { forceOverwriteMeta: true });
     } else if (isIsrcCode(pasted)) {
       e.preventDefault();
+      setSearchCandidates([]);
       setQuickPasteText(pasted);
       void runCrossPlatformResolve(pasted);
     }
@@ -764,6 +825,7 @@ export default function SmartLinkCreator({
         setQuickPasteText("");
         setDetectSummary(null);
         setQuickSearchLinks([]);
+        setSearchCandidates([]);
         setSlugManuallyEdited(false);
         setAutoDetectedFields({ title: false, artist: false, artwork: false });
         setErrors({});
@@ -925,7 +987,13 @@ export default function SmartLinkCreator({
                   onChange={(e) => setQuickPasteText(e.target.value)}
                   onPaste={handleQuickPaste}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey && quickPasteText.trim() && !isDetecting) {
+                    if (
+                      e.key === "Enter" &&
+                      !e.shiftKey &&
+                      quickPasteText.trim() &&
+                      !isDetecting &&
+                      !isSearchingCandidates
+                    ) {
                       e.preventDefault();
                       handleQuickDetectSubmit();
                     }
@@ -947,11 +1015,15 @@ export default function SmartLinkCreator({
                     )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {(formData.title || formData.artist || activePreviewPlatforms.length > 0 || quickPasteText) && (
+                    {(formData.title ||
+                      formData.artist ||
+                      activePreviewPlatforms.length > 0 ||
+                      quickPasteText ||
+                      searchCandidates.length > 0) && (
                       <button
                         type="button"
                         onClick={handleResetComposer}
-                        disabled={isDetecting}
+                        disabled={isDetecting || isSearchingCandidates}
                         className="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 transition-all cursor-pointer"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
@@ -960,7 +1032,7 @@ export default function SmartLinkCreator({
                     )}
                     <button
                       type="button"
-                      disabled={isDetecting || !quickPasteText.trim()}
+                      disabled={isDetecting || isSearchingCandidates || !quickPasteText.trim()}
                       onClick={handleQuickDetectSubmit}
                       className="px-5 py-2.5 rounded-xl bg-gradient-purple-cyan text-white text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer shrink-0 shadow-[0_0_20px_rgba(139,92,246,0.3)]"
                     >
@@ -968,6 +1040,11 @@ export default function SmartLinkCreator({
                         <>
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           Finding Links...
+                        </>
+                      ) : isSearchingCandidates ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Searching...
                         </>
                       ) : (
                         <>
@@ -980,16 +1057,91 @@ export default function SmartLinkCreator({
                 </div>
               </div>
 
-              {isDetecting && (
+              {(isDetecting || isSearchingCandidates) && (
                 <div className="p-3 rounded-xl border border-purple-500/30 bg-purple-500/10 text-purple-200 text-xs flex items-center gap-2.5">
                   <Loader2 className="h-4 w-4 animate-spin shrink-0 text-cyan-300" />
                   <p className="font-medium">
-                    Auto-detecting track title, artist, HD cover art &amp; streaming links across platforms...
+                    {isSearchingCandidates
+                      ? "Searching matching songs so you can pick the exact release..."
+                      : "Matching exact track ID, ISRC & duration across platforms..."}
                   </p>
                 </div>
               )}
 
-              {detectSummary && !isDetecting && (
+              {searchCandidates.length > 0 && !isDetecting && !isSearchingCandidates && (
+                <div className="p-3.5 rounded-xl border border-cyan-500/30 bg-[#07070B]/95 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold text-cyan-200 flex items-center gap-1.5">
+                      <Search className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
+                      Pick the exact song to auto-fill all platforms:
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setSearchCandidates([])}
+                      className="text-[10px] font-semibold text-gray-400 hover:text-white cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                    {searchCandidates.map((cand) => {
+                      const durationLabel = formatDuration(cand.durationSec);
+                      const metaParts = [
+                        cand.artist,
+                        cand.album,
+                        cand.year,
+                        durationLabel,
+                      ].filter(Boolean);
+                      const safeArt = cand.artworkUrl ? sanitizeArtworkUrl(cand.artworkUrl) : "";
+                      return (
+                        <button
+                          key={cand.id}
+                          type="button"
+                          onClick={() => handleSelectCandidate(cand)}
+                          className="w-full flex items-center gap-3 p-2 rounded-xl bg-white/[0.03] hover:bg-purple-500/15 border border-white/10 hover:border-purple-400/50 text-left transition-all cursor-pointer group"
+                        >
+                          {safeArt ? (
+                            <img
+                              src={safeArt}
+                              alt={cand.title}
+                              className="w-11 h-11 rounded-lg object-cover border border-white/10 shrink-0"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="w-11 h-11 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+                              <Search className="h-4 w-4 text-gray-500" />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-white truncate group-hover:text-cyan-200 transition-colors">
+                              {cand.title}
+                            </p>
+                            <p className="text-[11px] text-gray-400 truncate mt-0.5">
+                              {metaParts.join(" · ")}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/40 border border-white/10 text-[10px] font-semibold text-gray-300"
+                            >
+                              <span
+                                className="w-1.5 h-1.5 rounded-full"
+                                style={{ backgroundColor: getPlatformIconDotColor(cand.platform) }}
+                              />
+                              {PLATFORM_META[cand.platform]?.label || "Track"}
+                            </span>
+                            <span className="px-2.5 py-1 rounded-lg bg-white text-black group-hover:bg-cyan-300 text-[10px] font-extrabold uppercase tracking-wider transition-colors">
+                              Use
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {detectSummary && !isDetecting && !isSearchingCandidates && (
                 <div
                   className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 ${
                     detectSummary.tone === "success"

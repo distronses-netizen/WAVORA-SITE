@@ -195,6 +195,19 @@ export interface ResolveCrossPlatformResponse {
   };
 }
 
+export interface SongSearchCandidate {
+  id: string;
+  title: string;
+  artist: string;
+  album?: string;
+  year?: string;
+  durationSec?: number;
+  artworkUrl?: string;
+  url: string;
+  platform: PlatformKey;
+  isrc?: string;
+}
+
 // Universal AbortController timeout wrapper (works on older Safari / iOS / Android WebViews where AbortSignal.timeout is missing)
 async function fetchWithTimeout(
   url: string,
@@ -234,28 +247,113 @@ function cleanArtistName(raw?: string | null): string | undefined {
   return cleaned || undefined;
 }
 
+const ARTIST_STOP_WORDS = new Set([
+  "the",
+  "official",
+  "music",
+  "records",
+  "label",
+  "productions",
+  "entertainment",
+  "vevo",
+  "topic",
+  "singh",
+  "kumar",
+  "sharma",
+  "khan",
+  "kapoor",
+  "verma",
+  "rao",
+  "das",
+  "roy",
+  "sen",
+  "ali",
+  "kaur",
+  "devi",
+  "lal",
+  "raj",
+  "dev",
+  "india",
+  "studio",
+  "studios",
+  "channel",
+  "audio",
+  "video",
+  "lyrics",
+  "original",
+  "soundtrack",
+  "feat",
+  "ft",
+  "and",
+  "with",
+]);
+
+function splitArtistNames(raw?: string): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/[,&/;]|feat\.?|ft\.?|\s+x\s+|\s+and\s+/i)
+    .map((p) => normalizeForMatch(p))
+    .filter((p) => p.length >= 2 && !ARTIST_STOP_WORDS.has(p));
+}
+
+function isDurationClose(refSec?: number, candSec?: number, toleranceSec = 7): boolean {
+  if (!refSec || !candSec || refSec <= 0 || candSec <= 0) return true;
+  return Math.abs(refSec - candSec) <= toleranceSec;
+}
+
+function diceSimilarity(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.length < 2 || b.length < 2) return 0;
+  const bigramsA = new Map<string, number>();
+  for (let i = 0; i < a.length - 1; i++) {
+    const bg = a.slice(i, i + 2);
+    bigramsA.set(bg, (bigramsA.get(bg) || 0) + 1);
+  }
+  let matches = 0;
+  for (let i = 0; i < b.length - 1; i++) {
+    const bg = b.slice(i, i + 2);
+    const count = bigramsA.get(bg) || 0;
+    if (count > 0) {
+      matches++;
+      bigramsA.set(bg, count - 1);
+    }
+  }
+  return (2 * matches) / (a.length - 1 + (b.length - 1));
+}
+
 function isStrictTrackMatch(
   targetTitle: string,
   targetArtist: string | undefined,
   candTitle: string,
-  candArtist: string
+  candArtist: string,
+  refDurationSec?: number,
+  candDurationSec?: number
 ): boolean {
   const normTarget = normalizeForMatch(targetTitle);
   const normCand = normalizeForMatch(candTitle);
   if (!normTarget || !normCand) return false;
   const titleOk =
     normCand === normTarget ||
-    normCand.startsWith(`${normTarget} `) ||
-    normTarget.startsWith(`${normCand} `);
+    normCand.startsWith(`${normTarget} from `) ||
+    normTarget.startsWith(`${normCand} from `) ||
+    normCand === `${normTarget} original` ||
+    normTarget === `${normCand} original`;
   if (!titleOk) return false;
+  if (!isDurationClose(refDurationSec, candDurationSec, 7)) return false;
+
   if (!targetArtist) return normCand === normTarget;
+  const targetArtists = splitArtistNames(targetArtist);
+  const candArtists = splitArtistNames(candArtist);
   const normCandArtist = normalizeForMatch(candArtist);
-  const tokens = targetArtist
-    .split(/[,&/]|feat\.?|ft\.?|x/i)
-    .map((t) => normalizeForMatch(t))
-    .filter((t) => t.length >= 2);
-  if (tokens.length === 0) return normCand === normTarget;
-  return tokens.some((tok) => normCandArtist.includes(tok));
+  if (targetArtists.length === 0) return normCand === normTarget;
+
+  return targetArtists.some((ta) => {
+    if (candArtists.some((ca) => ca === ta || diceSimilarity(ca, ta) >= 0.8)) {
+      return true;
+    }
+    return ta.length >= 4 && normCandArtist.includes(ta) && !ARTIST_STOP_WORDS.has(ta);
+  });
 }
 
 // Strict JSONP loader for Deezer API only (api.deezer.com does not send Access-Control-Allow-Origin headers)
@@ -417,8 +515,15 @@ function buildClientSearchLinks(
 async function searchItunesClient(
   term: string,
   targetTitle?: string,
-  targetArtist?: string
-): Promise<{ url?: string; title?: string; artist?: string; artworkUrl?: string }> {
+  targetArtist?: string,
+  refDurationSec?: number
+): Promise<{
+  url?: string;
+  title?: string;
+  artist?: string;
+  artworkUrl?: string;
+  durationSec?: number;
+}> {
   try {
     const res = await fetchWithTimeout(
       `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=10`,
@@ -433,28 +538,34 @@ async function searchItunesClient(
     let match: any;
     if (targetTitle) {
       const normTarget = normalizeForMatch(targetTitle);
-      const candidates = items.filter((item) =>
-        isStrictTrackMatch(
+      const candidates = items.filter((item) => {
+        const candDur = item.trackTimeMillis
+          ? Math.round(Number(item.trackTimeMillis) / 1000)
+          : undefined;
+        return isStrictTrackMatch(
           targetTitle,
           targetArtist,
           String(item.trackName || ""),
-          String(item.artistName || "")
-        )
-      );
+          String(item.artistName || ""),
+          refDurationSec,
+          candDur
+        );
+      });
       match =
         candidates.find((item) => normalizeForMatch(String(item.trackName || "")) === normTarget) ||
         candidates[0];
     } else {
       const normRaw = normalizeForMatch(term);
-      match =
-        items.find((item) => {
-          const nt = normalizeForMatch(String(item.trackName || ""));
-          const na = normalizeForMatch(String(item.artistName || ""));
-          return (
-            nt === normRaw ||
-            (Boolean(nt) && normRaw.includes(nt) && Boolean(na) && normRaw.includes(na.split(" ")[0]))
-          );
-        }) || items[0];
+      match = items.find((item) => {
+        const nt = normalizeForMatch(String(item.trackName || ""));
+        const artists = splitArtistNames(String(item.artistName || ""));
+        return (
+          nt === normRaw ||
+          (Boolean(nt) &&
+            normRaw.includes(nt) &&
+            artists.some((a) => a.length >= 4 && normRaw.includes(a)))
+        );
+      });
     }
 
     if (!match) return {};
@@ -467,6 +578,9 @@ async function searchItunesClient(
       title: match.trackName ? String(match.trackName).trim() : undefined,
       artist: cleanArtistName(match.artistName),
       artworkUrl: sanitizeExternalUrl(artRaw) || undefined,
+      durationSec: match.trackTimeMillis
+        ? Math.round(Number(match.trackTimeMillis) / 1000)
+        : undefined,
     };
   } catch {
     return {};
@@ -476,8 +590,16 @@ async function searchItunesClient(
 async function resolveDeezerClient(
   isrc?: string | null,
   title?: string,
-  artist?: string
-): Promise<{ url?: string; title?: string; artist?: string; artworkUrl?: string; isrc?: string }> {
+  artist?: string,
+  refDurationSec?: number
+): Promise<{
+  url?: string;
+  title?: string;
+  artist?: string;
+  artworkUrl?: string;
+  isrc?: string;
+  durationSec?: number;
+}> {
   if (isrc) {
     const data = await fetchDeezerJsonp(`/track/isrc:${encodeURIComponent(isrc)}`);
     if (data && !data.error && data.link) {
@@ -489,6 +611,7 @@ async function resolveDeezerClient(
           sanitizeExternalUrl(data.album?.cover_xl || data.album?.cover_big || data.cover_xl) ||
           undefined,
         isrc: normalizeIsrcCode(data.isrc || isrc) || isrc,
+        durationSec: Number(data.duration) > 0 ? Number(data.duration) : undefined,
       };
     }
   }
@@ -498,9 +621,17 @@ async function resolveDeezerClient(
     const data = await fetchDeezerJsonp(`/search/track?q=${encodeURIComponent(q)}&limit=8`);
     const items: any[] = Array.isArray(data?.data) ? data.data : [];
     const normTarget = normalizeForMatch(title);
-    const candidates = items.filter((item) =>
-      isStrictTrackMatch(title, artist, String(item.title || ""), String(item.artist?.name || ""))
-    );
+    const candidates = items.filter((item) => {
+      const candDur = Number(item.duration) > 0 ? Number(item.duration) : undefined;
+      return isStrictTrackMatch(
+        title,
+        artist,
+        String(item.title || ""),
+        String(item.artist?.name || ""),
+        refDurationSec,
+        candDur
+      );
+    });
     const match =
       candidates.find((item) => normalizeForMatch(String(item.title || "")) === normTarget) ||
       candidates[0];
@@ -512,6 +643,7 @@ async function resolveDeezerClient(
         artworkUrl:
           sanitizeExternalUrl(match.album?.cover_xl || match.album?.cover_big) || undefined,
         isrc: normalizeIsrcCode(match.isrc || "") || undefined,
+        durationSec: Number(match.duration) > 0 ? Number(match.duration) : undefined,
       };
     }
   }
@@ -700,6 +832,7 @@ async function resolveClientCrossPlatformFallback(
   let title: string | undefined;
   let artist: string | undefined;
   let artworkUrl: string | undefined;
+  let refDurationSec: number | undefined;
   const links: Partial<Record<PlatformKey, ResolvedPlatformEntry>> = {};
 
   if (isrc) {
@@ -710,12 +843,19 @@ async function resolveClientCrossPlatformFallback(
       title = dz.title;
       artist = dz.artist;
       artworkUrl = dz.artworkUrl;
+      refDurationSec = dz.durationSec;
     }
     if (title) {
-      const it = await searchItunesClient([title, artist].filter(Boolean).join(" "), title, artist);
+      const it = await searchItunesClient(
+        [title, artist].filter(Boolean).join(" "),
+        title,
+        artist,
+        refDurationSec
+      );
       if (it.url) {
         links.appleMusic = { url: it.url, label: "Apple Music", exact: true };
         if (it.artworkUrl) artworkUrl = it.artworkUrl;
+        if (!refDurationSec && it.durationSec) refDurationSec = it.durationSec;
       }
     }
   } else if (hasUrl) {
@@ -730,19 +870,74 @@ async function resolveClientCrossPlatformFallback(
     artist = single.artist;
     artworkUrl = single.artworkUrl;
 
+    if (single.platform === "deezer") {
+      const m = new URL(single.url).pathname.match(/\/track\/(\d+)/);
+      if (m) {
+        const dzExact = await fetchDeezerJsonp(`/track/${m[1]}`);
+        if (dzExact && !dzExact.error) {
+          if (Number(dzExact.duration) > 0) refDurationSec = Number(dzExact.duration);
+          if (!artist && dzExact.artist?.name) artist = cleanArtistName(dzExact.artist.name);
+        }
+      }
+    } else if (single.platform === "appleMusic") {
+      const parsed = new URL(single.url);
+      const id = parsed.searchParams.get("i") || parsed.pathname.match(/\/id(\d+)/)?.[1];
+      if (id && /^\d+$/.test(id)) {
+        try {
+          const res = await fetchWithTimeout(
+            `https://itunes.apple.com/lookup?id=${encodeURIComponent(id)}`,
+            undefined,
+            6000
+          );
+          if (res.ok) {
+            const d = await res.json();
+            const item = d?.results?.[0];
+            if (item?.trackTimeMillis) {
+              refDurationSec = Math.round(Number(item.trackTimeMillis) / 1000);
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+
     if (title) {
       const [it, dz] = await Promise.all([
         !links.appleMusic
-          ? searchItunesClient([title, artist].filter(Boolean).join(" "), title, artist)
-          : Promise.resolve({} as { url?: string; title?: string; artist?: string; artworkUrl?: string }),
+          ? searchItunesClient(
+              [title, artist].filter(Boolean).join(" "),
+              title,
+              artist,
+              refDurationSec
+            )
+          : Promise.resolve(
+              {} as {
+                url?: string;
+                title?: string;
+                artist?: string;
+                artworkUrl?: string;
+                durationSec?: number;
+              }
+            ),
         !links.deezer
-          ? resolveDeezerClient(null, title, artist)
-          : Promise.resolve({} as { url?: string; title?: string; artist?: string; artworkUrl?: string; isrc?: string }),
+          ? resolveDeezerClient(null, title, artist, refDurationSec)
+          : Promise.resolve(
+              {} as {
+                url?: string;
+                title?: string;
+                artist?: string;
+                artworkUrl?: string;
+                isrc?: string;
+                durationSec?: number;
+              }
+            ),
       ]);
       if (it.url) {
         links.appleMusic = { url: it.url, label: "Apple Music", exact: true };
         if (!artist && it.artist) artist = it.artist;
         if (it.artworkUrl) artworkUrl = it.artworkUrl;
+        if (!refDurationSec && it.durationSec) refDurationSec = it.durationSec;
       }
       if (dz.url) {
         links.deezer = { url: dz.url, label: "Deezer", exact: true };
@@ -756,18 +951,17 @@ async function resolveClientCrossPlatformFallback(
       title = it.title;
       artist = it.artist;
       artworkUrl = it.artworkUrl;
+      refDurationSec = it.durationSec;
       if (it.url) {
         links.appleMusic = { url: it.url, label: "Apple Music", exact: true };
       }
-    } else {
-      title = trimmed;
-    }
-    if (title) {
-      const dz = await resolveDeezerClient(null, title, artist);
-      if (dz.url) {
-        links.deezer = { url: dz.url, label: "Deezer", exact: true };
-        if (!artist && dz.artist) artist = dz.artist;
-        if (!artworkUrl && dz.artworkUrl) artworkUrl = dz.artworkUrl;
+      if (title) {
+        const dz = await resolveDeezerClient(null, title, artist, refDurationSec);
+        if (dz.url) {
+          links.deezer = { url: dz.url, label: "Deezer", exact: true };
+          if (!artist && dz.artist) artist = dz.artist;
+          if (!artworkUrl && dz.artworkUrl) artworkUrl = dz.artworkUrl;
+        }
       }
     }
   }
@@ -869,4 +1063,103 @@ export async function resolveAllPlatforms(input: string): Promise<ResolveCrossPl
   }
 
   return resolveClientCrossPlatformFallback(trimmed);
+}
+
+async function searchExactSongsClientFallback(query: string): Promise<SongSearchCandidate[]> {
+  const results: SongSearchCandidate[] = [];
+  const seen = new Set<string>();
+
+  const [itunesRes, deezerData] = await Promise.all([
+    fetchWithTimeout(
+      `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=8`,
+      undefined,
+      6500
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null),
+    fetchDeezerJsonp(`/search/track?q=${encodeURIComponent(query)}&limit=6`),
+  ]);
+
+  const iItems: any[] = Array.isArray(itunesRes?.results) ? itunesRes.results : [];
+  for (const item of iItems) {
+    const title = typeof item.trackName === "string" ? item.trackName.trim() : "";
+    const artist = cleanArtistName(item.artistName) || "";
+    const url = sanitizeExternalUrl(item.trackViewUrl);
+    if (!title || !artist || !url) continue;
+    const key = `${normalizeForMatch(title)}::${normalizeForMatch(artist.split(/[,&]/)[0])}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const art = String(item.artworkUrl100 || "").replace(
+      /\d+x\d+bb\.(jpg|png)$/i,
+      "300x300bb.jpg"
+    );
+    results.push({
+      id: `apple-${item.trackId}`,
+      title,
+      artist,
+      album: typeof item.collectionName === "string" ? item.collectionName.trim() : undefined,
+      year: typeof item.releaseDate === "string" ? item.releaseDate.slice(0, 4) : undefined,
+      durationSec: item.trackTimeMillis
+        ? Math.round(Number(item.trackTimeMillis) / 1000)
+        : undefined,
+      artworkUrl: sanitizeExternalUrl(art) || undefined,
+      url,
+      platform: "appleMusic",
+    });
+  }
+
+  const dItems: any[] = Array.isArray(deezerData?.data) ? deezerData.data : [];
+  for (const item of dItems) {
+    const title =
+      typeof (item.title || item.title_short) === "string"
+        ? String(item.title || item.title_short).trim()
+        : "";
+    const artist = cleanArtistName(item.artist?.name) || "";
+    const url = sanitizeExternalUrl(item.link);
+    if (!title || !artist || !url) continue;
+    const key = `${normalizeForMatch(title)}::${normalizeForMatch(artist.split(/[,&]/)[0])}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    results.push({
+      id: `deezer-${item.id}`,
+      title,
+      artist,
+      album: typeof item.album?.title === "string" ? item.album.title.trim() : undefined,
+      durationSec: Number(item.duration) > 0 ? Number(item.duration) : undefined,
+      artworkUrl:
+        sanitizeExternalUrl(item.album?.cover_medium || item.album?.cover_big) || undefined,
+      url,
+      platform: "deezer",
+      isrc: normalizeIsrcCode(item.isrc || "") || undefined,
+    });
+  }
+
+  return results.slice(0, 8);
+}
+
+export async function searchExactSongs(query: string): Promise<SongSearchCandidate[]> {
+  const q = String(query || "").trim();
+  if (q.length < 2) return [];
+
+  try {
+    const res = await fetchWithTimeout(
+      "/api/smartlink/search",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ query: q }),
+      },
+      10000
+    );
+    if (res.ok && isJsonResponse(res)) {
+      const json = await res.json();
+      if (Array.isArray(json?.candidates)) {
+        return json.candidates as SongSearchCandidate[];
+      }
+    }
+  } catch {
+    // Fallback to browser-native CORS + JSONP search
+  }
+
+  return searchExactSongsClientFallback(q);
 }
