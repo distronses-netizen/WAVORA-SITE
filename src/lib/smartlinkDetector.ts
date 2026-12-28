@@ -234,7 +234,7 @@ export function extractUrlsFromText(text: string): string[] {
     .split(/[\s,]+/)
     .map((token) => token.trim())
     .filter((token) =>
-      /^(open\.spotify\.com|spotify\.link|music\.apple\.com|www\.jiosaavn\.com|jiosaavn\.com|music\.youtube\.com|www\.youtube\.com|youtube\.com|youtu\.be|soundcloud\.com|www\.deezer\.com|deezer\.com|tidal\.com|music\.amazon\.|wynk\.in|gaana\.com|audiomack\.com|www\.boomplay\.com)/i.test(
+      /^(open\.spotify\.com|spotify\.link|spoti\.fi|music\.apple\.com|itunes\.apple\.com|www\.jiosaavn\.com|jiosaavn\.com|saavn\.com|music\.youtube\.com|www\.youtube\.com|youtube\.com|youtu\.be|soundcloud\.com|www\.deezer\.com|deezer\.com|listen\.tidal\.com|tidal\.com|music\.amazon\.|amzn\.to|wynk\.in|gaana\.com|audiomack\.com|www\.boomplay\.com|boomplay\.com|song\.link|odesli\.co)/i.test(
         token
       )
     );
@@ -434,7 +434,7 @@ export async function detectLinksMetadata(rawUrls: string[]): Promise<DetectBatc
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ urls: cleaned }),
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(15000),
     });
 
     if (res.ok) {
@@ -501,7 +501,7 @@ export async function resolveAllPlatforms(input: string): Promise<ResolveCrossPl
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ input: trimmed }),
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(20000),
   });
 
   if (res.ok) {

@@ -383,6 +383,27 @@ export default function SmartLinkCreator({
     }
   };
 
+  const handleResetComposer = () => {
+    setQuickPasteText("");
+    setDetectSummary(null);
+    setQuickSearchLinks([]);
+    setFormData({
+      id: "",
+      title: "",
+      artist: "",
+      artworkUrl: PRESET_ARTWORKS[0],
+      description: "",
+      spotifyUrl: "",
+      appleMusicUrl: "",
+      jioSaavnUrl: "",
+      youtubeUrl: "",
+    });
+    setExtraLinks([]);
+    setSlugManuallyEdited(false);
+    setAutoDetectedFields({ title: false, artist: false, artwork: false });
+    setErrors({});
+  };
+
   const runCrossPlatformResolve = async (input: string) => {
     setIsDetecting(true);
     setDetectSummary(null);
@@ -392,57 +413,65 @@ export default function SmartLinkCreator({
       const resolved = await resolveAllPlatforms(input);
       const matchedPlatforms = Object.keys(resolved.links || {}) as PlatformKey[];
 
-      let ytClaimed = Boolean(formData.youtubeUrl.trim());
+      const nextSpotify = sanitizeExternalUrl(resolved.links.spotify?.url);
+      const nextApple = sanitizeExternalUrl(resolved.links.appleMusic?.url);
+      const nextSaavn = sanitizeExternalUrl(resolved.links.jioSaavn?.url);
+      const rawYt = sanitizeExternalUrl(resolved.links.youtube?.url);
+      const rawYtMusic = sanitizeExternalUrl(resolved.links.youtubeMusic?.url);
+
+      const nextYoutube = rawYt || rawYtMusic || "";
+      const nextExtras: ExtraPlatformLink[] = [];
+      if (rawYt && rawYtMusic && rawYt !== rawYtMusic) {
+        nextExtras.push({ platform: "youtubeMusic", label: "YouTube Music", url: rawYtMusic });
+      }
       for (const p of matchedPlatforms) {
-        const entry = resolved.links[p];
-        if (!entry?.url) continue;
-        const safeUrl = sanitizeExternalUrl(entry.url);
-        if (!safeUrl) continue;
-        if (p === "youtube") {
-          ytClaimed = true;
-          applyUrlToSlot("youtube", safeUrl);
-        } else if (p === "youtubeMusic") {
-          if (!ytClaimed) {
-            ytClaimed = true;
-            setFormData((prev) => ({ ...prev, youtubeUrl: safeUrl }));
-          } else {
-            applyUrlToSlot("youtubeMusic", safeUrl);
-          }
-        } else {
-          applyUrlToSlot(p, safeUrl);
+        if (
+          p === "spotify" ||
+          p === "appleMusic" ||
+          p === "jioSaavn" ||
+          p === "youtube" ||
+          p === "youtubeMusic"
+        ) {
+          continue;
+        }
+        const safeUrl = sanitizeExternalUrl(resolved.links[p]?.url);
+        if (safeUrl) {
+          nextExtras.push({
+            platform: p,
+            label: resolved.links[p]?.label || PLATFORM_META[p]?.label || "Music Link",
+            url: safeUrl,
+          });
         }
       }
 
-      const detectedFlags = { title: false, artist: false, artwork: false };
-      setFormData((prev) => {
-        const next = { ...prev };
-        if (resolved.title && !prev.title.trim()) {
-          next.title = resolved.title;
-          detectedFlags.title = true;
-          if (!slugManuallyEdited && !prev.id.trim()) {
-            const generatedSlug = slugifyTitle(resolved.title);
-            if (generatedSlug) next.id = generatedSlug;
-          }
-        }
-        if (resolved.artist && !prev.artist.trim()) {
-          next.artist = resolved.artist;
-          detectedFlags.artist = true;
-        }
-        if (resolved.artworkUrl && PRESET_ARTWORKS.includes(prev.artworkUrl)) {
-          const safeArt = sanitizeArtworkUrl(resolved.artworkUrl);
-          if (safeArt) {
-            next.artworkUrl = safeArt;
-            detectedFlags.artwork = true;
-          }
-        }
-        return next;
-      });
+      const safeArt = resolved.artworkUrl ? sanitizeArtworkUrl(resolved.artworkUrl) : "";
+      const detectedFlags = {
+        title: Boolean(resolved.title),
+        artist: Boolean(resolved.artist),
+        artwork: Boolean(safeArt),
+      };
 
-      setAutoDetectedFields((prev) => ({
-        title: prev.title || detectedFlags.title,
-        artist: prev.artist || detectedFlags.artist,
-        artwork: prev.artwork || detectedFlags.artwork,
+      setFormData((prev) => ({
+        ...prev,
+        title: resolved.title || prev.title,
+        artist: resolved.artist || prev.artist,
+        artworkUrl: safeArt || prev.artworkUrl,
+        id:
+          resolved.title && !slugManuallyEdited
+            ? slugifyTitle(resolved.title) || prev.id
+            : prev.id,
+        spotifyUrl: nextSpotify,
+        appleMusicUrl: nextApple,
+        jioSaavnUrl: nextSaavn,
+        youtubeUrl: nextYoutube,
       }));
+      setExtraLinks(nextExtras);
+
+      setAutoDetectedFields({
+        title: detectedFlags.title,
+        artist: detectedFlags.artist,
+        artwork: detectedFlags.artwork,
+      });
 
       setErrors((prev) => {
         const copy = { ...prev };
@@ -467,7 +496,7 @@ export default function SmartLinkCreator({
         }
         const extraHint =
           validSearchLinks.length > 0
-            ? " Use the quick-search chips below to grab any remaining platforms (like Amazon Music or Gaana)."
+            ? " Use the quick-search chips below to add any remaining platforms."
             : "";
         setDetectSummary({
           tone: "success",
@@ -889,12 +918,18 @@ export default function SmartLinkCreator({
                   value={quickPasteText}
                   onChange={(e) => setQuickPasteText(e.target.value)}
                   onPaste={handleQuickPaste}
-                  placeholder={`Paste an ISRC code (e.g. USRC11700308), one streaming link, or multiple links (one per line)...`}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey && quickPasteText.trim() && !isDetecting) {
+                      e.preventDefault();
+                      handleQuickDetectSubmit();
+                    }
+                  }}
+                  placeholder={`Paste an ISRC code (e.g. INZ031410467), a single link, song name + artist, or multiple links...`}
                   className="w-full bg-[#07070B]/90 border border-white/10 focus:border-purple-500/70 rounded-xl p-3.5 text-xs font-mono text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 resize-y transition-all"
                 />
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex flex-wrap gap-1.5 text-[10px] text-gray-400 font-medium">
-                    {["ISRC Lookup", "Spotify", "Apple Music", "JioSaavn", "Deezer", "YouTube", "Amazon Music", "Gaana"].map(
+                    {["ISRC Lookup", "Spotify", "Apple Music", "JioSaavn", "Deezer", "YouTube", "YT Music", "Amazon Music", "Gaana", "Tidal"].map(
                       (name) => (
                         <span
                           key={name}
@@ -905,24 +940,37 @@ export default function SmartLinkCreator({
                       )
                     )}
                   </div>
-                  <button
-                    type="button"
-                    disabled={isDetecting || !quickPasteText.trim()}
-                    onClick={handleQuickDetectSubmit}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-purple-cyan text-white text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer shrink-0 shadow-[0_0_20px_rgba(139,92,246,0.3)]"
-                  >
-                    {isDetecting ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Finding Links...
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="h-3.5 w-3.5" />
-                        Auto-Find &amp; Fill
-                      </>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {(formData.title || formData.artist || activePreviewPlatforms.length > 0 || quickPasteText) && (
+                      <button
+                        type="button"
+                        onClick={handleResetComposer}
+                        disabled={isDetecting}
+                        className="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 transition-all cursor-pointer"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Clear
+                      </button>
                     )}
-                  </button>
+                    <button
+                      type="button"
+                      disabled={isDetecting || !quickPasteText.trim()}
+                      onClick={handleQuickDetectSubmit}
+                      className="px-5 py-2.5 rounded-xl bg-gradient-purple-cyan text-white text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer shrink-0 shadow-[0_0_20px_rgba(139,92,246,0.3)]"
+                    >
+                      {isDetecting ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Finding Links...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-3.5 w-3.5" />
+                          Auto-Find &amp; Fill
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
 
