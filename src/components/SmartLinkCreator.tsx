@@ -111,6 +111,7 @@ export default function SmartLinkCreator({
   const [isCreating, setIsCreating] = useState(false);
   const [createdLink, setCreatedLink] = useState<SmartLink | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const resolveSeqRef = useRef(0);
 
   // Build ordered preview list of ONLY the platforms the artist actually added
   const activePreviewPlatforms = useMemo(() => {
@@ -405,12 +406,14 @@ export default function SmartLinkCreator({
   };
 
   const runCrossPlatformResolve = async (input: string) => {
+    const seq = ++resolveSeqRef.current;
     setIsDetecting(true);
     setDetectSummary(null);
     setQuickSearchLinks([]);
 
     try {
       const resolved = await resolveAllPlatforms(input);
+      if (seq !== resolveSeqRef.current) return;
       const matchedPlatforms = Object.keys(resolved.links || {}) as PlatformKey[];
 
       const nextSpotify = sanitizeExternalUrl(resolved.links.spotify?.url);
@@ -514,13 +517,16 @@ export default function SmartLinkCreator({
         });
       }
     } catch (err: any) {
+      if (seq !== resolveSeqRef.current) return;
       setDetectSummary({
         tone: "error",
         message: err?.message || "Could not look up this ISRC or link right now.",
         platforms: [],
       });
     } finally {
-      setIsDetecting(false);
+      if (seq === resolveSeqRef.current) {
+        setIsDetecting(false);
+      }
     }
   };
 
@@ -528,33 +534,33 @@ export default function SmartLinkCreator({
     const trimmed = quickPasteText.trim();
     if (!trimmed) return;
     const urls = extractUrlsFromText(trimmed);
-    if (urls.length === 1 && !trimmed.includes("\n")) {
+    if (urls.length === 1) {
       await runCrossPlatformResolve(urls[0]);
       return;
     }
-    if (urls.length === 0 && (isIsrcCode(trimmed) || trimmed.length >= 3)) {
+    if (urls.length === 0 && (isIsrcCode(trimmed) || trimmed.length >= 2)) {
       await runCrossPlatformResolve(trimmed);
       return;
     }
-    await runAutoDetect(urls, { forceOverwriteMeta: false });
+    await runAutoDetect(urls, { forceOverwriteMeta: true });
   };
 
   const handleQuickPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const pasted = e.clipboardData.getData("text").trim();
+    const pasted = e.clipboardData?.getData("text")?.trim() || "";
     if (!pasted) return;
     const urls = extractUrlsFromText(pasted);
     if (urls.length === 1) {
-      setTimeout(() => {
-        runCrossPlatformResolve(urls[0]);
-      }, 60);
+      e.preventDefault();
+      setQuickPasteText(urls[0]);
+      void runCrossPlatformResolve(urls[0]);
     } else if (urls.length > 1) {
-      setTimeout(() => {
-        runAutoDetect(urls, { forceOverwriteMeta: false });
-      }, 60);
+      e.preventDefault();
+      setQuickPasteText(urls.join("\n"));
+      void runAutoDetect(urls, { forceOverwriteMeta: true });
     } else if (isIsrcCode(pasted)) {
-      setTimeout(() => {
-        runCrossPlatformResolve(pasted);
-      }, 60);
+      e.preventDefault();
+      setQuickPasteText(pasted);
+      void runCrossPlatformResolve(pasted);
     }
   };
 
@@ -974,7 +980,16 @@ export default function SmartLinkCreator({
                 </div>
               </div>
 
-              {detectSummary && (
+              {isDetecting && (
+                <div className="p-3 rounded-xl border border-purple-500/30 bg-purple-500/10 text-purple-200 text-xs flex items-center gap-2.5">
+                  <Loader2 className="h-4 w-4 animate-spin shrink-0 text-cyan-300" />
+                  <p className="font-medium">
+                    Auto-detecting track title, artist, HD cover art &amp; streaming links across platforms...
+                  </p>
+                </div>
+              )}
+
+              {detectSummary && !isDetecting && (
                 <div
                   className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 ${
                     detectSummary.tone === "success"
