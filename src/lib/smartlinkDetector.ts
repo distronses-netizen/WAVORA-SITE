@@ -192,6 +192,13 @@ export interface ResolveCrossPlatformResponse {
   configured?: {
     spotifyApi: boolean;
     youtubeApi: boolean;
+    pearAi?: boolean;
+  };
+  pearAi?: {
+    used: boolean;
+    label: string;
+    confidence?: number;
+    note?: string;
   };
 }
 
@@ -1034,7 +1041,7 @@ export async function resolveAllPlatforms(input: string): Promise<ResolveCrossPl
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ input: trimmed }),
       },
-      20000
+      35000
     );
 
     const jsonOk = isJsonResponse(res);

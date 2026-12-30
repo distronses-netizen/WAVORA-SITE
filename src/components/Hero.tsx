@@ -121,16 +121,15 @@ export default function Hero() {
               id="hero-actions"
             >
               {/* Ultra-Cool 'Go to Dashboard' Spotlight Button */}
-              <motion.button
+              <motion.a
                 id="hero-dashboard-spotlight-cta"
+                href="https://dashboard.wavora.live"
+                target="_blank"
+                rel="noopener noreferrer"
                 whileHover={{ scale: 1.06, y: -4 }}
                 whileTap={{ scale: 0.96 }}
                 animate={{ y: [0, -5, 0] }}
                 transition={{ y: { duration: 3.2, repeat: Infinity, ease: "easeInOut" } }}
-                onClick={(e) => {
-                  e.preventDefault();
-                  window.dispatchEvent(new CustomEvent("open-dashboard-modal"));
-                }}
                 className="relative group w-full sm:w-auto p-[1.5px] rounded-full overflow-hidden shadow-[0_0_35px_rgba(139,92,246,0.45)] hover:shadow-[0_0_50px_rgba(6,182,212,0.65)] transition-all duration-300 cursor-pointer select-none"
               >
                 {/* Rotating / Animated Conic Aurora Border */}
@@ -153,7 +152,7 @@ export default function Hero() {
                     Portal
                   </span>
                 </div>
-              </motion.button>
+              </motion.a>
 
               <motion.a
                 id="hero-primary-cta"

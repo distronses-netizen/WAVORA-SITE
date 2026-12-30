@@ -16,7 +16,6 @@ import RunningTicker from "./components/RunningTicker";
 import { syncOffersFromSupabase } from "./lib/pricing";
 
 import FreeDistributionPage from "./components/FreeDistributionPage";
-import DashboardModal from "./components/DashboardModal";
 import SmartLinkCreator from "./components/SmartLinkCreator";
 import SmartLinkViewer from "./components/SmartLinkViewer";
 
@@ -47,7 +46,6 @@ function extractSmartLinkSlug(): string {
 
 export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
-  const [dashboardModalOpen, setDashboardModalOpen] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState("pro");
   const [isAnnualPlan, setIsAnnualPlan] = useState(true);
   const [selectedSingleTrackPlan, setSelectedSingleTrackPlan] = useState<"basic" | "pro" | "elite">("pro");
@@ -128,7 +126,7 @@ export default function App() {
       setModalOpen(true);
     }
     if (path === "/dashboard" || hash === "#dashboard" || hash === "#/dashboard" || pageParam === "dashboard" || search.get("dashboard") === "true") {
-      setDashboardModalOpen(true);
+      window.location.replace("https://dashboard.wavora.live");
     }
   }, []);
 
@@ -199,7 +197,7 @@ export default function App() {
     };
 
     const handleOpenDashboardModal = () => {
-      setDashboardModalOpen(true);
+      window.location.href = "https://dashboard.wavora.live";
     };
 
     const handleOpenSingleTrack = (e: Event) => {
@@ -312,10 +310,6 @@ export default function App() {
           />
         </main>
         <Footer />
-        <DashboardModal
-          isOpen={dashboardModalOpen}
-          onClose={() => setDashboardModalOpen(false)}
-        />
         <ApplicationModal
           isOpen={modalOpen}
           onClose={() => setModalOpen(false)}
@@ -397,12 +391,6 @@ export default function App() {
         onClose={() => setModalOpen(false)} 
         initialPlanId={selectedPlanId} 
         initialIsAnnual={isAnnualPlan}
-      />
-
-      {/* Artist Dashboard Portal Selector Modal */}
-      <DashboardModal
-        isOpen={dashboardModalOpen}
-        onClose={() => setDashboardModalOpen(false)}
       />
     </div>
   );

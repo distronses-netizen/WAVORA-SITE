@@ -1139,7 +1139,9 @@ export default function ApplicationModal({
                     <div className="pt-4 max-w-sm mx-auto">
                       <a
                         id="nav-success-dash-btn"
-                        href="#DASHBOARD_LINK_PLACEHOLDER"
+                        href="https://dashboard.wavora.live"
+                        target="_blank"
+                        rel="noopener noreferrer"
                         onClick={onClose}
                         className="block w-full py-4 rounded-xl font-extrabold text-xs uppercase tracking-widest bg-white text-black hover:bg-gray-200 transition-all shadow-xl"
                       >

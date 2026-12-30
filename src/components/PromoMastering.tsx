@@ -550,7 +550,9 @@ export default function PromoMastering() {
                     <div className="pt-2">
                       {/* LINK: Dashboard Link Placeholder --> */}
                       <a
-                        href="#DASHBOARD_LINK_PLACEHOLDER"
+                        href="https://dashboard.wavora.live"
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-2 text-xs font-bold text-white hover:text-cyan-400 transition"
                       >
                         Launch A Promotion Campaign On Dashboard

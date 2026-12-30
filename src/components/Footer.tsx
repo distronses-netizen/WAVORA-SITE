@@ -47,7 +47,7 @@ export default function Footer() {
     {
       title: "Platform",
       links: [
-        { label: "Go to Dashboard", href: "#dashboard", action: "open-dashboard-modal" },
+        { label: "Go to Dashboard", href: "https://dashboard.wavora.live", external: true },
         { label: "Distribution Plans", href: "#pricing" },
         { label: "Security & DRM", href: "#" },
         { label: "FAQ Support Desk", href: "#" }
@@ -152,10 +152,7 @@ export default function Footer() {
                         target={link.external ? "_blank" : undefined}
                         rel={link.external ? "noopener noreferrer" : undefined}
                         onClick={(e) => {
-                          if (link.action === "open-dashboard-modal") {
-                            e.preventDefault();
-                            window.dispatchEvent(new CustomEvent("open-dashboard-modal"));
-                          } else if (link.action === "open-free-modal") {
+                          if (link.action === "open-free-modal") {
                             e.preventDefault();
                             window.dispatchEvent(new CustomEvent("open-free-modal"));
                           } else if (link.action === "open-smartlink") {

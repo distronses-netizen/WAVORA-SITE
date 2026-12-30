@@ -47,8 +47,6 @@ export default function Navbar() {
       return;
     }
     if (link.action === "dashboard-modal") {
-      e.preventDefault();
-      window.dispatchEvent(new CustomEvent("open-dashboard-modal"));
       return;
     }
     if (link.action === "free-modal") {
@@ -111,14 +109,13 @@ export default function Navbar() {
 
           {/* Desktop CTA */}
           <div className="hidden lg:flex shrink-0 items-center gap-2 xl:gap-3" id="desktop-cta-container">
-            <motion.button
+            <motion.a
               id="nav-dashboard-btn"
+              href="https://dashboard.wavora.live"
+              target="_blank"
+              rel="noopener noreferrer"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.98 }}
-              onClick={(e) => {
-                e.preventDefault();
-                window.dispatchEvent(new CustomEvent("open-dashboard-modal"));
-              }}
               className="px-3 xl:px-4 py-2 xl:py-2.5 rounded-full text-xs xl:text-sm font-bold border border-white/20 text-white hover:border-white/40 bg-white/5 hover:bg-white/15 transition-all duration-300 cursor-pointer flex items-center gap-1.5 xl:gap-2 shadow-[0_0_15px_rgba(255,255,255,0.08)] whitespace-nowrap"
             >
               <span className="relative flex h-2 w-2 shrink-0">
@@ -127,7 +124,7 @@ export default function Navbar() {
               </span>
               <LayoutDashboard className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-cyan-300 shrink-0" />
               <span>Dashboard</span>
-            </motion.button>
+            </motion.a>
 
             <motion.button
               id="nav-free-distribution-btn"
@@ -235,19 +232,17 @@ export default function Navbar() {
                 </a>
               ))}
               <div className="pt-4 px-4 border-t border-white/5 space-y-3">
-                <button
+                <a
                   key="mobile-dashboard-cta"
-                  onClick={() => {
-                    setIsOpen(false);
-                    setTimeout(() => {
-                      window.dispatchEvent(new CustomEvent("open-dashboard-modal"));
-                    }, 100);
-                  }}
+                  href="https://dashboard.wavora.live"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setIsOpen(false)}
                   className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-full text-sm font-bold bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 text-white shadow-[0_0_20px_rgba(139,92,246,0.35)] hover:opacity-95 transition-all cursor-pointer"
                 >
                   <LayoutDashboard className="h-4 w-4 text-cyan-300" />
                   <span>Go to Dashboard</span>
-                </button>
+                </a>
                 <button
                   key="mobile-single-track-cta"
                   onClick={() => {

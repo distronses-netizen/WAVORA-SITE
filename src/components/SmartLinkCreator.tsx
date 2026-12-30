@@ -92,6 +92,12 @@ export default function SmartLinkCreator({
     message: string;
     platforms: PlatformKey[];
     isrc?: string;
+    pearAi?: {
+      used: boolean;
+      label: string;
+      confidence?: number;
+      note?: string;
+    };
   } | null>(null);
   const [quickSearchLinks, setQuickSearchLinks] = useState<ResolveSearchLink[]>([]);
 
@@ -525,6 +531,7 @@ export default function SmartLinkCreator({
           message: `Successfully ${parts.join(" & ")}.${extraHint}`,
           platforms: matchedPlatforms,
           isrc: resolved.isrc,
+          pearAi: resolved.pearAi,
         });
         setQuickPasteText("");
       } else {
@@ -533,6 +540,7 @@ export default function SmartLinkCreator({
           message: "No exact match was found automatically. Try pasting a direct streaming link or fill in the title and artist manually.",
           platforms: [],
           isrc: resolved.isrc,
+          pearAi: resolved.pearAi,
         });
       }
     } catch (err: any) {
@@ -975,7 +983,7 @@ export default function SmartLinkCreator({
                     Step 1 — Paste 1 Link, ISRC, or All Links
                   </h2>
                   <p className="text-xs text-gray-400 mt-1">
-                    Enter your track&apos;s <strong className="text-gray-200">ISRC code</strong> (e.g. <span className="font-mono text-cyan-300">INZ031410467</span>), a <strong className="text-gray-200">single link</strong>, or multiple links to auto-find matching platforms, title, artist name &amp; cover art.
+                    Enter your track&apos;s <strong className="text-gray-200">ISRC code</strong> (e.g. <span className="font-mono text-cyan-300">INZ031410467</span>), a <strong className="text-gray-200">single link</strong>, or multiple links — powered by <span className="text-cyan-300 font-semibold">Pear AI</span> for exact track matching.
                   </p>
                 </div>
               </div>
@@ -1039,7 +1047,7 @@ export default function SmartLinkCreator({
                       {isDetecting ? (
                         <>
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          Finding Links...
+                          Detecting Via Pear AI...
                         </>
                       ) : isSearchingCandidates ? (
                         <>
@@ -1049,7 +1057,7 @@ export default function SmartLinkCreator({
                       ) : (
                         <>
                           <Sparkles className="h-3.5 w-3.5" />
-                          Auto-Find &amp; Fill
+                          Detect Via Pear AI
                         </>
                       )}
                     </button>
@@ -1057,14 +1065,20 @@ export default function SmartLinkCreator({
                 </div>
               </div>
 
-              {(isDetecting || isSearchingCandidates) && (
-                <div className="p-3 rounded-xl border border-purple-500/30 bg-purple-500/10 text-purple-200 text-xs flex items-center gap-2.5">
+              {(isDetecting || isSearchingCandidates || Boolean(detectingField)) && (
+                <div className="p-3 rounded-xl border border-cyan-500/35 bg-gradient-to-r from-purple-500/10 via-cyan-500/10 to-purple-500/10 text-cyan-100 text-xs flex items-center gap-2.5 shadow-[0_0_20px_rgba(6,182,212,0.12)]">
                   <Loader2 className="h-4 w-4 animate-spin shrink-0 text-cyan-300" />
-                  <p className="font-medium">
-                    {isSearchingCandidates
-                      ? "Searching matching songs so you can pick the exact release..."
-                      : "Matching exact track ID, ISRC & duration across platforms..."}
-                  </p>
+                  <div className="min-w-0">
+                    <p className="font-extrabold tracking-wide text-white flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+                      Detecting Via Pear AI...
+                    </p>
+                    <p className="text-[11px] text-cyan-200/80 mt-0.5">
+                      {isSearchingCandidates
+                        ? "Finding matching tracks so you can pick the exact release..."
+                        : "Verifying exact title, artist, ISRC & duration across all platforms..."}
+                    </p>
+                  </div>
                 </div>
               )}
 
@@ -1158,6 +1172,20 @@ export default function SmartLinkCreator({
                   )}
                   <div className="space-y-2 min-w-0 flex-1">
                     <p className="font-medium leading-relaxed">{detectSummary.message}</p>
+                    {detectSummary.pearAi?.used && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/35 font-bold text-cyan-200">
+                          <Sparkles className="h-2.5 w-2.5 text-cyan-300" />
+                          Verified by Pear AI
+                          {typeof detectSummary.pearAi.confidence === "number" && detectSummary.pearAi.confidence > 0
+                            ? ` · ${detectSummary.pearAi.confidence}%`
+                            : ""}
+                        </span>
+                        {detectSummary.pearAi.note && (
+                          <span className="text-gray-300/90">{detectSummary.pearAi.note}</span>
+                        )}
+                      </div>
+                    )}
                     {(detectSummary.platforms.length > 0 || detectSummary.isrc) && (
                       <div className="flex flex-wrap gap-1.5">
                         {detectSummary.isrc && (
