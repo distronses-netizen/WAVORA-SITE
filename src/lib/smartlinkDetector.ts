@@ -184,6 +184,9 @@ export interface ResolveSearchLink {
 export interface ResolveCrossPlatformResponse {
   inputType: "isrc" | "url" | "query";
   isrc?: string;
+  isrcSource?: string;
+  durationSec?: number;
+  matchMode?: "isrc_exact" | "pear_ai_verified" | "catalog_exact";
   title?: string;
   artist?: string;
   artworkUrl?: string;

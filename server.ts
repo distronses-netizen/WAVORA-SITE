@@ -2487,6 +2487,78 @@ async function startServer() {
     }
   }
 
+  async function fetchSpotifyTrackMeta(trackId: string): Promise<{
+    isrc?: string;
+    durationSec?: number;
+    title?: string;
+    artist?: string;
+    album?: string;
+    artworkUrl?: string;
+  }> {
+    // 1. Direct Spotify API lookup when credentials are configured (gives exact external_ids.isrc)
+    const token = await getSpotifyAppToken();
+    if (token) {
+      const apiData = await fetchJsonSafe(
+        `https://api.spotify.com/v1/tracks/${encodeURIComponent(trackId)}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (apiData?.id) {
+        return {
+          isrc: normalizeIsrc(apiData.external_ids?.isrc || "") || undefined,
+          durationSec: Number(apiData.duration_ms) > 0 ? Math.round(Number(apiData.duration_ms) / 1000) : undefined,
+          title: cleanText(apiData.name),
+          artist: Array.isArray(apiData.artists)
+            ? cleanText(apiData.artists.map((a: any) => a?.name).filter(Boolean).join(", "))
+            : undefined,
+          album: cleanText(apiData.album?.name),
+          artworkUrl: sanitizeHttpUrl(apiData.album?.images?.[0]?.url),
+        };
+      }
+    }
+
+    // 2. Keyless HTML meta extraction from open.spotify.com/track/{id} (exact music:duration + artist + album!)
+    try {
+      const htmlRes = await safeFetchWithRedirects(
+        `https://open.spotify.com/track/${encodeURIComponent(trackId)}`,
+        {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          Accept: "text/html,application/xhtml+xml",
+        },
+        450_000
+      );
+      if (htmlRes.ok && htmlRes.text) {
+        const metas = extractMetaTags(htmlRes.text);
+        const rawDur = Number(metas["music:duration"] || "");
+        const ogTitle = cleanText(metas["og:title"]);
+        const ogDesc = cleanText(metas["og:description"] || "");
+        let artist: string | undefined;
+        let album: string | undefined;
+        if (ogDesc && ogDesc.includes("·")) {
+          const parts = ogDesc.split("·").map((p) => p.trim()).filter(Boolean);
+          if (parts[0] && !/^(song|single|album|listen)$/i.test(parts[0])) artist = parts[0];
+          if (parts[1] && !/^(song|single|album|\d{4})$/i.test(parts[1])) album = parts[1];
+        }
+        return {
+          durationSec: Number.isFinite(rawDur) && rawDur > 0 ? Math.round(rawDur) : undefined,
+          title: ogTitle && ogTitle.toLowerCase() !== "spotify" ? ogTitle : undefined,
+          artist,
+          album,
+          artworkUrl: sanitizeHttpUrl(metas["og:image"]),
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return {};
+  }
+
+  function isBannedSpecialTitle(rawTitle: string): boolean {
+    return /\b(karaoke|instrumental|in\s+the\s+style\s+of|originally\s+performed\s+by|lofi\s+flip|dance\s+mix|slowed|reverb|sped\s+up|ringtone|8d\s+audio|remix|mashup|guitar\s+lesson|piano\s+cover|reaction)\b/i.test(
+      rawTitle
+    );
+  }
+
   app.post("/api/smartlink/resolve", async (req, res) => {
     const clientIp = String(req.ip || req.socket.remoteAddress || "unknown");
     if (!checkRateLimit(clientIp, 25, 60_000)) {
@@ -2502,14 +2574,17 @@ async function startServer() {
 
       let inputType: "isrc" | "url" | "query" = "query";
       let isrc: string | null = explicitIsrc;
+      let isrcSource: string | undefined = explicitIsrc ? "input" : undefined;
       let title: string | undefined = cleanText(body.title);
       let artist: string | undefined = cleanText(body.artist);
       let album: string | undefined;
       let artworkUrl: string | undefined;
+      let durationSec: number | undefined;
       let isSpecialVersion = false;
       let pearAiUsed = false;
       let pearAiConfidence: number | undefined;
       let pearAiNote: string | undefined;
+      const usedSongLinkSeeds = new Set<string>();
 
       const links: Partial<Record<PlatformKey, { url: string; label: string; exact: boolean }>> = {};
 
@@ -2548,65 +2623,6 @@ async function startServer() {
         return;
       }
 
-      let durationSec: number | undefined;
-
-      // Exact ID lookup when input is a Deezer or Apple Music URL
-      if (inputType === "url" && hasUrl) {
-        const parsedInput = parseAllowedUrl(rawInput);
-        if (parsedInput && links.deezer?.url) {
-          const dInfo = extractDeezerId(parsedInput);
-          if (dInfo?.type === "track") {
-            const dData = await fetchJsonSafe(`https://api.deezer.com/track/${dInfo.id}`);
-            const dIsrc = normalizeIsrc(dData?.isrc || "");
-            if (dIsrc) isrc = dIsrc;
-            if (Number(dData?.duration) > 0) durationSec = Number(dData.duration);
-            if (dData?.album?.title) album = cleanText(dData.album.title);
-          }
-        }
-        if (parsedInput && links.appleMusic?.url) {
-          const aInfo = extractAppleMusicIds(parsedInput);
-          if (aInfo.trackId) {
-            const aData = await fetchJsonSafe(`https://itunes.apple.com/lookup?id=${encodeURIComponent(aInfo.trackId)}`);
-            const item = aData?.results?.[0];
-            if (item?.trackTimeMillis) durationSec = Math.round(Number(item.trackTimeMillis) / 1000);
-            if (item?.collectionName) album = cleanText(item.collectionName);
-          }
-        }
-      }
-
-      const buildSongLinkSeed = () => {
-        if (links.spotify?.url) {
-          try {
-            const ent = extractSpotifyEntity(new URL(links.spotify.url));
-            if (ent?.type === "track") return `s/${ent.id}`;
-          } catch { /* ignore */ }
-        }
-        if (links.deezer?.url) {
-          try {
-            const dz = extractDeezerId(new URL(links.deezer.url));
-            if (dz?.type === "track") return `d/${dz.id}`;
-          } catch { /* ignore */ }
-        }
-        if (links.appleMusic?.url) {
-          try {
-            const ap = extractAppleMusicIds(new URL(links.appleMusic.url));
-            if (ap.trackId) return `i/${ap.trackId}`;
-          } catch { /* ignore */ }
-        }
-        if (links.youtube?.url) {
-          try {
-            const yt = extractYouTubeVideoId(new URL(links.youtube.url));
-            if (yt) return `y/${yt}`;
-          } catch { /* ignore */ }
-        }
-        if (links.amazonMusic?.url) {
-          return links.amazonMusic.url;
-        }
-        return "";
-      };
-
-      type ResolvedTrack = { url?: string; title?: string; artist?: string; artworkUrl?: string; isrc?: string; durationSec?: number };
-
       let artworkPriority = artworkUrl
         ? artworkUrl.includes("mzstatic.com")
           ? 100
@@ -2633,12 +2649,37 @@ async function startServer() {
         }
       };
 
-      // STEP A: When we have an EXACT URL seed, run ID-to-ID song.link FIRST (zero chance of wrong song!)
-      let ranSongLink = false;
-      const initialSeed = buildSongLinkSeed();
-      if (initialSeed) {
-        ranSongLink = true;
-        const slData = await fetchSongLinkData(initialSeed);
+      const mergeDeezerTrackById = async (trackId: string, sourceTag: string) => {
+        const dData = await fetchJsonSafe(`https://api.deezer.com/track/${encodeURIComponent(trackId)}`);
+        if (!dData || dData.error) return false;
+        const dIsrc = normalizeIsrc(dData.isrc || "");
+        if (dIsrc && !isrc) {
+          isrc = dIsrc;
+          isrcSource = sourceTag;
+        }
+        if (!durationSec && Number(dData.duration) > 0) durationSec = Number(dData.duration);
+        if (!album && dData.album?.title) album = cleanText(dData.album.title);
+        if (dData.title && (!title || inputType === "isrc" || (links.youtube?.url && !links.appleMusic?.url))) {
+          title = cleanText(dData.title);
+        }
+        if (dData.artist?.name && (!artist || inputType === "isrc" || (links.youtube?.url && !links.appleMusic?.url))) {
+          artist = cleanText(dData.artist.name);
+        }
+        setBestArtwork(dData.album?.cover_xl || dData.album?.cover_big, 95);
+        if (dData.link && !links.deezer) {
+          links.deezer = {
+            url: sanitizeHttpUrl(dData.link) || String(dData.link),
+            label: "Deezer",
+            exact: true,
+          };
+        }
+        return Boolean(dIsrc);
+      };
+
+      const runSongLinkSeed = async (seed: string) => {
+        if (!seed || usedSongLinkSeeds.has(seed)) return;
+        usedSongLinkSeeds.add(seed);
+        const slData = await fetchSongLinkData(seed);
         if (!title && slData.title && !isGenericTitle(slData.title)) title = slData.title;
         if (!artist && slData.artist && !isGenericArtist(slData.artist)) artist = slData.artist;
         setBestArtwork(cleanAmazonArtworkUrl(slData.artworkUrl) || slData.artworkUrl, 80);
@@ -2652,49 +2693,93 @@ async function startServer() {
             };
           }
         }
-        if ((!isrc || !durationSec || !album) && links.deezer?.url) {
+      };
+
+      const buildSongLinkSeed = (prefer?: "deezer" | "spotify" | "apple") => {
+        const order: Array<"deezer" | "spotify" | "apple" | "youtube" | "amazon"> =
+          prefer === "deezer"
+            ? ["deezer", "spotify", "apple", "youtube", "amazon"]
+            : prefer === "apple"
+              ? ["apple", "deezer", "spotify", "youtube", "amazon"]
+              : ["spotify", "deezer", "apple", "youtube", "amazon"];
+        for (const kind of order) {
           try {
-            const dzInfo = extractDeezerId(new URL(links.deezer.url));
-            if (dzInfo?.type === "track") {
-              const dData = await fetchJsonSafe(`https://api.deezer.com/track/${dzInfo.id}`);
-              if (dData && !dData.error) {
-                const dIsrc = normalizeIsrc(dData.isrc || "");
-                if (!isrc && dIsrc) isrc = dIsrc;
-                if (!durationSec && Number(dData.duration) > 0) durationSec = Number(dData.duration);
-                if (!title && dData.title) title = cleanText(dData.title);
-                if (!artist && dData.artist?.name) artist = cleanText(dData.artist.name);
-                if (!album && dData.album?.title) album = cleanText(dData.album.title);
-                setBestArtwork(dData.album?.cover_xl || dData.album?.cover_big, 95);
-              }
+            if (kind === "spotify" && links.spotify?.url) {
+              const ent = extractSpotifyEntity(new URL(links.spotify.url));
+              if (ent?.type === "track") return `s/${ent.id}`;
+            }
+            if (kind === "deezer" && links.deezer?.url) {
+              const dz = extractDeezerId(new URL(links.deezer.url));
+              if (dz?.type === "track") return `d/${dz.id}`;
+            }
+            if (kind === "apple" && links.appleMusic?.url) {
+              const ap = extractAppleMusicIds(new URL(links.appleMusic.url));
+              if (ap.trackId) return `i/${ap.trackId}`;
+            }
+            if (kind === "youtube" && links.youtube?.url) {
+              const yt = extractYouTubeVideoId(new URL(links.youtube.url));
+              if (yt) return `y/${yt}`;
+            }
+            if (kind === "amazon" && links.amazonMusic?.url) {
+              return links.amazonMusic.url;
             }
           } catch { /* ignore */ }
         }
+        return "";
+      };
+
+      // PHASE 1: Extract exact source metadata & duration directly from the pasted URL
+      if (inputType === "url" && hasUrl) {
+        const parsedInput = parseAllowedUrl(rawInput);
+        if (parsedInput && links.deezer?.url) {
+          const dInfo = extractDeezerId(parsedInput);
+          if (dInfo?.type === "track") {
+            await mergeDeezerTrackById(dInfo.id, "deezer_id");
+          }
+        } else if (parsedInput && links.appleMusic?.url) {
+          const aInfo = extractAppleMusicIds(parsedInput);
+          if (aInfo.trackId) {
+            const aData = await fetchJsonSafe(`https://itunes.apple.com/lookup?id=${encodeURIComponent(aInfo.trackId)}`);
+            const item = aData?.results?.[0];
+            if (item?.trackTimeMillis) durationSec = Math.round(Number(item.trackTimeMillis) / 1000);
+            if (item?.collectionName) album = cleanText(item.collectionName);
+            if (item?.trackName) title = cleanText(item.trackName);
+            if (item?.artistName) artist = cleanText(item.artistName);
+          }
+        } else if (parsedInput && links.spotify?.url) {
+          const sEnt = extractSpotifyEntity(parsedInput);
+          if (sEnt?.type === "track") {
+            const spMeta = await fetchSpotifyTrackMeta(sEnt.id);
+            if (spMeta.isrc && !isrc) {
+              isrc = spMeta.isrc;
+              isrcSource = "spotify_api";
+            }
+            if (spMeta.durationSec) durationSec = spMeta.durationSec;
+            if (spMeta.title) title = spMeta.title;
+            if (spMeta.artist) artist = spMeta.artist;
+            if (spMeta.album) album = spMeta.album;
+            setBestArtwork(spMeta.artworkUrl, 90);
+          }
+        }
+
+        // Immediately run ID-to-ID song.link on the exact input link to get Deezer ID -> exact ISRC!
+        const directSeed = buildSongLinkSeed();
+        if (directSeed) {
+          await runSongLinkSeed(directSeed);
+          if (!isrc && links.deezer?.url) {
+            try {
+              const dzInfo = extractDeezerId(new URL(links.deezer.url));
+              if (dzInfo?.type === "track") {
+                await mergeDeezerTrackById(dzInfo.id, "songlink_deezer");
+              }
+            } catch { /* ignore */ }
+          }
+        }
       }
 
-      // STEP B: When ISRC is known, resolve Deezer & Spotify API directly by exact ISRC
-      if (isrc) {
-        const [dzIsrc, spIsrc] = await Promise.all([
-          !links.deezer ? resolveDeezerByIsrcOrQuery(isrc, title, artist) : Promise.resolve({} as ResolvedTrack),
-          !links.spotify ? resolveSpotifyViaApi(isrc, title, artist) : Promise.resolve({} as ResolvedTrack),
-        ]);
-        if (dzIsrc.url) {
-          links.deezer = { url: dzIsrc.url, label: "Deezer", exact: true };
-          if (!title && dzIsrc.title) title = dzIsrc.title;
-          if (!artist && dzIsrc.artist) artist = dzIsrc.artist;
-          if (!durationSec && dzIsrc.durationSec) durationSec = dzIsrc.durationSec;
-          setBestArtwork(dzIsrc.artworkUrl, 95);
-        }
-        if (spIsrc.url) {
-          links.spotify = { url: spIsrc.url, label: "Spotify", exact: true };
-          if (!title && spIsrc.title) title = spIsrc.title;
-          if (!artist && spIsrc.artist) artist = spIsrc.artist;
-          setBestArtwork(spIsrc.artworkUrl, 90);
-        }
-      }
-
-      // STEP C: Run Pear AI metadata normalizer on messy titles (YouTube/Gaana/text) so searches hit the exact song
+      // PHASE 2: Normalize raw title with Pear AI (especially helpful for YouTube/JioSaavn/Gaana/text)
       let searchTerm = [title, artist ? artist.split(/[,&]/)[0].trim() : ""].filter(Boolean).join(" ");
-      if (title && (inputType === "url" || inputType === "query")) {
+      if (title && !isrc && (inputType === "url" || inputType === "query")) {
         const normRes = await pearAiNormalizeSeed({
           rawInput,
           inputType,
@@ -2707,7 +2792,6 @@ async function startServer() {
           if (normRes.data.searchQuery) searchTerm = normRes.data.searchQuery;
           if (!album && normRes.data.album) album = normRes.data.album;
           isSpecialVersion = Boolean(normRes.data.isSpecialVersion);
-          // For messy YouTube/unknown titles, adopt Pear AI's clean title/artist
           if (
             (links.youtube?.url && inputType === "url" && !links.appleMusic?.url && !links.deezer?.url) ||
             (inputType === "query" && !artist)
@@ -2718,22 +2802,142 @@ async function startServer() {
         }
       }
 
-      // STEP D: Gather REAL candidate pools in parallel across catalogs (zero invented URLs!)
+      // If we STILL don't have an ISRC (e.g. YouTube video / JioSaavn / Gaana link),
+      // find exact Apple Music ID first -> song.link -> Deezer ID -> EXACT ISRC!
+      type ResolvedTrack = { url?: string; title?: string; artist?: string; artworkUrl?: string; isrc?: string; durationSec?: number };
+      let preFetchedApplePool: PoolCandidate[] | null = null;
+      if (!isrc && (searchTerm || title)) {
+        if (!links.appleMusic) {
+          preFetchedApplePool = await collectAppleMusicPool(searchTerm || title!);
+          const strictApple = preFetchedApplePool.find((c) => {
+            if (!isSpecialVersion && isBannedSpecialTitle(c.title)) return false;
+            return isStrictTrackMatch(title || searchTerm, artist, c.title, c.artist, durationSec, c.durationSec);
+          });
+          if (strictApple) {
+            links.appleMusic = { url: strictApple.url, label: "Apple Music", exact: true };
+            if (!durationSec && strictApple.durationSec) durationSec = strictApple.durationSec;
+            if (!album && strictApple.album) album = strictApple.album;
+            setBestArtwork(strictApple.artworkUrl, 100);
+          }
+        }
+        if (links.appleMusic?.url) {
+          const apSeed = buildSongLinkSeed("apple");
+          if (apSeed && !usedSongLinkSeeds.has(apSeed)) {
+            await runSongLinkSeed(apSeed);
+            if (!isrc && links.deezer?.url) {
+              try {
+                const dzInfo = extractDeezerId(new URL(links.deezer.url));
+                if (dzInfo?.type === "track") {
+                  await mergeDeezerTrackById(dzInfo.id, "apple_songlink_deezer");
+                }
+              } catch { /* ignore */ }
+            }
+          }
+        }
+        // Fallback ISRC probe via Spotify API search (when creds exist) or Deezer strict search + /track/{id}
+        if (!isrc && title) {
+          const [spProbe, dzProbe] = await Promise.all([
+            !links.spotify ? resolveSpotifyViaApi(null, title, artist) : Promise.resolve({} as ResolvedTrack),
+            !links.deezer ? resolveDeezerByIsrcOrQuery(null, title, artist, durationSec) : Promise.resolve({} as ResolvedTrack),
+          ]);
+          if (spProbe.url) {
+            links.spotify = { url: spProbe.url, label: "Spotify", exact: true };
+            try {
+              const ent = extractSpotifyEntity(new URL(spProbe.url));
+              if (ent?.type === "track") {
+                const spMeta = await fetchSpotifyTrackMeta(ent.id);
+                if (spMeta.isrc && !isrc) {
+                  isrc = spMeta.isrc;
+                  isrcSource = "spotify_api_search";
+                }
+              }
+            } catch { /* ignore */ }
+          }
+          if (dzProbe.url) {
+            links.deezer = { url: dzProbe.url, label: "Deezer", exact: true };
+            if (dzProbe.isrc && !isrc) {
+              isrc = dzProbe.isrc;
+              isrcSource = "deezer_search";
+            } else if (!isrc) {
+              try {
+                const dzInfo = extractDeezerId(new URL(dzProbe.url));
+                if (dzInfo?.type === "track") {
+                  await mergeDeezerTrackById(dzInfo.id, "deezer_search");
+                }
+              } catch { /* ignore */ }
+            }
+          }
+        }
+      }
+
+      // PHASE 3: LOCK CANONICAL METADATA & CORE PLATFORMS TO THE EXACT ISRC!
+      if (isrc) {
+        const dzIsrcData = await fetchJsonSafe(`https://api.deezer.com/track/isrc:${encodeURIComponent(isrc)}`);
+        let isrcDeezerId: string | null = null;
+        if (dzIsrcData && !dzIsrcData.error && dzIsrcData.id) {
+          isrcDeezerId = String(dzIsrcData.id);
+          // Canonical exact metadata from the ISRC recording
+          const canonTitle = cleanText(dzIsrcData.title || dzIsrcData.title_short);
+          const canonArtist = cleanText(dzIsrcData.artist?.name);
+          const canonAlbum = cleanText(dzIsrcData.album?.title);
+          if (canonTitle) title = canonTitle;
+          if (canonArtist && (!artist || inputType === "isrc" || isGenericArtist(artist) || links.youtube?.url && !links.spotify?.url)) {
+            artist = canonArtist;
+          }
+          if (canonAlbum) album = canonAlbum;
+          if (Number(dzIsrcData.duration) > 0) durationSec = Number(dzIsrcData.duration);
+          setBestArtwork(dzIsrcData.album?.cover_xl || dzIsrcData.album?.cover_big, 95);
+          if (dzIsrcData.link) {
+            links.deezer = {
+              url: sanitizeHttpUrl(dzIsrcData.link) || String(dzIsrcData.link),
+              label: "Deezer",
+              exact: true,
+            };
+          }
+        }
+
+        // Exact ISRC -> Spotify API + Exact ISRC Deezer ID -> song.link (Amazon, Tidal, Apple, Spotify, Boomplay, YouTube!)
+        const [spIsrc] = await Promise.all([
+          !links.spotify ? resolveSpotifyViaApi(isrc, title, artist) : Promise.resolve({} as ResolvedTrack),
+          isrcDeezerId ? runSongLinkSeed(`d/${isrcDeezerId}`) : Promise.resolve(),
+        ]);
+        if (spIsrc.url) {
+          links.spotify = { url: spIsrc.url, label: "Spotify", exact: true };
+          setBestArtwork(spIsrc.artworkUrl, 90);
+        }
+
+        // Update searchTerm from the canonical ISRC title + primary artist
+        searchTerm = [title, artist ? artist.split(/[,&]/)[0].trim() : ""].filter(Boolean).join(" ");
+        if (title) {
+          isSpecialVersion = isBannedSpecialTitle(title);
+        }
+      }
+
+      // PHASE 4: Gather REAL candidate pools ONLY for platforms still missing after ISRC lock
       const hasYtApiKey = Boolean((process.env.YOUTUBE_API_KEY || "").trim());
-      const [applePool, deezerPool, saavnPool, gaanaPool, ytPool, spApiRes, ytApiRes] = await Promise.all([
-        !links.appleMusic && (searchTerm || title) ? collectAppleMusicPool(searchTerm || title!) : Promise.resolve([] as PoolCandidate[]),
-        !links.deezer && (searchTerm || title) ? collectDeezerPool(searchTerm || title!, title, artist) : Promise.resolve([] as PoolCandidate[]),
-        !links.jioSaavn && (searchTerm || title) ? collectJioSaavnPool(searchTerm || title!) : Promise.resolve([] as PoolCandidate[]),
-        !links.gaana && title ? collectGaanaPool(title, artist) : Promise.resolve([] as PoolCandidate[]),
-        !links.youtube && !hasYtApiKey && (searchTerm || title) ? collectYouTubePool(searchTerm || title!) : Promise.resolve([] as PoolCandidate[]),
-        !links.spotify && title ? resolveSpotifyViaApi(null, title, artist) : Promise.resolve({} as ResolvedTrack),
-        !links.youtube && hasYtApiKey && (title || isrc) ? resolveYouTubeViaApi(isrc, title, artist) : Promise.resolve({} as { youtubeUrl?: string; youtubeMusicUrl?: string }),
+      const [applePool, deezerPool, saavnPool, gaanaPool, ytPool, ytApiRes] = await Promise.all([
+        !links.appleMusic && (searchTerm || title)
+          ? preFetchedApplePool && preFetchedApplePool.length > 0 && !isrc
+            ? Promise.resolve(preFetchedApplePool)
+            : collectAppleMusicPool(searchTerm || title!)
+          : Promise.resolve([] as PoolCandidate[]),
+        !links.deezer && (searchTerm || title)
+          ? collectDeezerPool(searchTerm || title!, title, artist)
+          : Promise.resolve([] as PoolCandidate[]),
+        !links.jioSaavn && (searchTerm || title)
+          ? collectJioSaavnPool(searchTerm || title!)
+          : Promise.resolve([] as PoolCandidate[]),
+        !links.gaana && title
+          ? collectGaanaPool(title, artist)
+          : Promise.resolve([] as PoolCandidate[]),
+        !links.youtube && !hasYtApiKey && (searchTerm || title)
+          ? collectYouTubePool(searchTerm || title!)
+          : Promise.resolve([] as PoolCandidate[]),
+        !links.youtube && hasYtApiKey && (title || isrc)
+          ? resolveYouTubeViaApi(isrc, title, artist)
+          : Promise.resolve({} as { youtubeUrl?: string; youtubeMusicUrl?: string }),
       ]);
 
-      if (spApiRes.url) {
-        links.spotify = { url: spApiRes.url, label: "Spotify", exact: true };
-        setBestArtwork(spApiRes.artworkUrl, 90);
-      }
       if (ytApiRes.youtubeUrl) {
         links.youtube = { url: ytApiRes.youtubeUrl, label: "YouTube", exact: true };
       }
@@ -2741,7 +2945,29 @@ async function startServer() {
         links.youtubeMusic = { url: ytApiRes.youtubeMusicUrl, label: "YouTube Music", exact: true };
       }
 
-      // STEP E: Pear AI verifies EVERY real candidate across all platforms and selects ONLY exact matches
+      // Hard post-AI guard: never allow wrong duration (>±6s), conflicting ISRC, or remix/karaoke/cover mismatch
+      const passesExactGuard = (
+        platform: "appleMusic" | "deezer" | "jioSaavn" | "gaana" | "youtube" | "youtubeMusic",
+        pick: PoolCandidate
+      ) => {
+        if (platform === "deezer" && isrc && pick.isrc && pick.isrc !== isrc) {
+          return false;
+        }
+        if ((platform === "appleMusic" || platform === "deezer" || platform === "jioSaavn") && durationSec && pick.durationSec) {
+          if (Math.abs(durationSec - pick.durationSec) > 6) {
+            return false;
+          }
+        }
+        if (!isSpecialVersion && platform !== "youtube" && platform !== "youtubeMusic" && isBannedSpecialTitle(pick.title)) {
+          return false;
+        }
+        if (platform === "youtube" || platform === "youtubeMusic") {
+          if (!isSpecialVersion && isBannedSpecialTitle(pick.title)) return false;
+        }
+        return true;
+      };
+
+      // PHASE 5: Pear AI verifies EVERY remaining real candidate against the ISRC-locked reference
       const hasAnyPool =
         applePool.length > 0 ||
         deezerPool.length > 0 ||
@@ -2775,19 +3001,17 @@ async function startServer() {
           pearAiConfidence = aiVerdict.confidence;
           pearAiNote = aiVerdict.note;
 
-          if (aiVerdict.canonicalTitle && (!title || inputType === "query" || (links.youtube?.url && !links.appleMusic && !links.deezer))) {
+          if (!isrc && aiVerdict.canonicalTitle && (!title || inputType === "query" || (links.youtube?.url && !links.appleMusic && !links.deezer))) {
             title = aiVerdict.canonicalTitle;
           }
-          if (aiVerdict.canonicalArtist && (!artist || inputType === "query")) {
+          if (!isrc && aiVerdict.canonicalArtist && (!artist || inputType === "query")) {
             artist = aiVerdict.canonicalArtist;
           }
 
           if (aiVerdict.picks.appleMusic !== null && aiVerdict.picks.appleMusic !== undefined) {
             const pick = applePool[aiVerdict.picks.appleMusic];
-            if (pick) {
+            if (pick && passesExactGuard("appleMusic", pick)) {
               links.appleMusic = { url: pick.url, label: "Apple Music", exact: true };
-              if (!title && pick.title) title = pick.title;
-              if (!artist && pick.artist) artist = pick.artist;
               if (!durationSec && pick.durationSec) durationSec = pick.durationSec;
               if (!album && pick.album) album = pick.album;
               setBestArtwork(pick.artworkUrl, 100);
@@ -2795,45 +3019,46 @@ async function startServer() {
           }
           if (aiVerdict.picks.deezer !== null && aiVerdict.picks.deezer !== undefined) {
             const pick = deezerPool[aiVerdict.picks.deezer];
-            if (pick) {
+            if (pick && passesExactGuard("deezer", pick)) {
               links.deezer = { url: pick.url, label: "Deezer", exact: true };
-              if (!isrc && pick.isrc) isrc = pick.isrc;
+              if (!isrc && pick.isrc) {
+                isrc = pick.isrc;
+                isrcSource = "deezer_ai";
+              }
               if (!durationSec && pick.durationSec) durationSec = pick.durationSec;
               setBestArtwork(pick.artworkUrl, 95);
             }
           }
           if (aiVerdict.picks.jioSaavn !== null && aiVerdict.picks.jioSaavn !== undefined) {
             const pick = saavnPool[aiVerdict.picks.jioSaavn];
-            if (pick) {
+            if (pick && passesExactGuard("jioSaavn", pick)) {
               links.jioSaavn = { url: pick.url, label: "JioSaavn", exact: true };
-              if (!title && pick.title) title = pick.title;
-              if (!artist && pick.artist) artist = pick.artist;
               if (!durationSec && pick.durationSec) durationSec = pick.durationSec;
               setBestArtwork(pick.artworkUrl, 75);
             }
           }
           if (aiVerdict.picks.gaana !== null && aiVerdict.picks.gaana !== undefined) {
             const pick = gaanaPool[aiVerdict.picks.gaana];
-            if (pick) {
+            if (pick && passesExactGuard("gaana", pick)) {
               links.gaana = { url: pick.url, label: "Gaana", exact: true };
               setBestArtwork(pick.artworkUrl, 65);
             }
           }
           if (aiVerdict.picks.youtube !== null && aiVerdict.picks.youtube !== undefined) {
             const pick = ytPool[aiVerdict.picks.youtube];
-            if (pick) {
+            if (pick && passesExactGuard("youtube", pick)) {
               links.youtube = { url: pick.url, label: "YouTube", exact: true };
             }
           }
           if (aiVerdict.picks.youtubeMusic !== null && aiVerdict.picks.youtubeMusic !== undefined) {
             const pick = ytPool[aiVerdict.picks.youtubeMusic];
-            if (pick) {
+            if (pick && passesExactGuard("youtubeMusic", pick)) {
               const ytMusicUrl = pick.url.replace("www.youtube.com", "music.youtube.com");
               links.youtubeMusic = { url: ytMusicUrl, label: "YouTube Music", exact: true };
             }
           }
         } else {
-          // Strict deterministic fallback if Pear AI key is absent or rate-limited
+          // Strict deterministic fallback if Pear AI is unavailable
           const [appleRes, saavnRes, gaanaRes, dzRes, ytRes] = await Promise.all([
             !links.appleMusic && title ? resolveAppleMusicByQuery(title, artist, durationSec) : Promise.resolve({} as ResolvedTrack),
             !links.jioSaavn && title ? resolveJioSaavnByQuery(title, artist, durationSec) : Promise.resolve({} as ResolvedTrack),
@@ -2866,46 +3091,22 @@ async function startServer() {
         }
       }
 
-      // STEP F: Run or retry song.link with our strongest resolved ID (Apple/Deezer/Spotify) to unlock Amazon Music, TIDAL, Boomplay & exact ISRC
-      const lateSeed = buildSongLinkSeed();
-      const shouldRetrySongLink =
-        Boolean(lateSeed) &&
-        (!ranSongLink ||
-          (lateSeed !== initialSeed && (!links.deezer || !links.amazonMusic || !links.tidal)));
-      if (shouldRetrySongLink && lateSeed) {
-        const slData = await fetchSongLinkData(lateSeed);
-        if (!title && slData.title && !isGenericTitle(slData.title)) title = slData.title;
-        if (!artist && slData.artist && !isGenericArtist(slData.artist)) artist = slData.artist;
-        setBestArtwork(cleanAmazonArtworkUrl(slData.artworkUrl) || slData.artworkUrl, 80);
-        for (const [k, urlVal] of Object.entries(slData.links)) {
-          const pk = k as PlatformKey;
-          if (urlVal && !links[pk]) {
-            links[pk] = {
-              url: urlVal,
-              label: PLATFORM_LABELS[pk] || pk,
-              exact: true,
-            };
+      // Final exact song.link pass if Apple/Deezer was just added by Pear AI and Amazon/Tidal are still missing
+      if (!links.amazonMusic || !links.tidal || !links.spotify) {
+        const finalSeed = buildSongLinkSeed("deezer");
+        if (finalSeed && !usedSongLinkSeeds.has(finalSeed)) {
+          await runSongLinkSeed(finalSeed);
+          if (!isrc && links.deezer?.url) {
+            try {
+              const dzInfo = extractDeezerId(new URL(links.deezer.url));
+              if (dzInfo?.type === "track") {
+                await mergeDeezerTrackById(dzInfo.id, "songlink_deezer");
+              }
+            } catch { /* ignore */ }
           }
         }
       }
 
-      // Always grab exact ISRC + duration from Deezer track ID if we now hold one
-      if ((!isrc || !durationSec) && links.deezer?.url) {
-        try {
-          const dzInfo = extractDeezerId(new URL(links.deezer.url));
-          if (dzInfo?.type === "track") {
-            const dData = await fetchJsonSafe(`https://api.deezer.com/track/${dzInfo.id}`);
-            if (dData && !dData.error) {
-              const dIsrc = normalizeIsrc(dData.isrc || "");
-              if (!isrc && dIsrc) isrc = dIsrc;
-              if (!durationSec && Number(dData.duration) > 0) durationSec = Number(dData.duration);
-              setBestArtwork(dData.album?.cover_xl || dData.album?.cover_big, 95);
-            }
-          }
-        } catch { /* ignore */ }
-      }
-
-      // Avoid echoing raw unmatched query text back as a fake song title when zero links matched
       if (inputType === "query" && Object.keys(links).length === 0 && !isrc) {
         title = undefined;
         artist = undefined;
@@ -2917,6 +3118,9 @@ async function startServer() {
       res.json({
         inputType,
         isrc: isrc || undefined,
+        isrcSource,
+        durationSec,
+        matchMode: isrc ? "isrc_exact" : pearAiUsed ? "pear_ai_verified" : "catalog_exact",
         title,
         artist,
         artworkUrl,

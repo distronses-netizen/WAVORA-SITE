@@ -92,6 +92,8 @@ export default function SmartLinkCreator({
     message: string;
     platforms: PlatformKey[];
     isrc?: string;
+    durationSec?: number;
+    matchMode?: "isrc_exact" | "pear_ai_verified" | "catalog_exact";
     pearAi?: {
       used: boolean;
       label: string;
@@ -531,6 +533,8 @@ export default function SmartLinkCreator({
           message: `Successfully ${parts.join(" & ")}.${extraHint}`,
           platforms: matchedPlatforms,
           isrc: resolved.isrc,
+          durationSec: resolved.durationSec,
+          matchMode: resolved.matchMode,
           pearAi: resolved.pearAi,
         });
         setQuickPasteText("");
@@ -540,6 +544,8 @@ export default function SmartLinkCreator({
           message: "No exact match was found automatically. Try pasting a direct streaming link or fill in the title and artist manually.",
           platforms: [],
           isrc: resolved.isrc,
+          durationSec: resolved.durationSec,
+          matchMode: resolved.matchMode,
           pearAi: resolved.pearAi,
         });
       }
@@ -1076,7 +1082,7 @@ export default function SmartLinkCreator({
                     <p className="text-[11px] text-cyan-200/80 mt-0.5">
                       {isSearchingCandidates
                         ? "Finding matching tracks so you can pick the exact release..."
-                        : "Verifying exact title, artist, ISRC & duration across all platforms..."}
+                        : "Step 1: Extracting exact ISRC from link → Matching ISRC & duration across all platforms..."}
                     </p>
                   </div>
                 </div>
@@ -1172,23 +1178,32 @@ export default function SmartLinkCreator({
                   )}
                   <div className="space-y-2 min-w-0 flex-1">
                     <p className="font-medium leading-relaxed">{detectSummary.message}</p>
-                    {detectSummary.pearAi?.used && (
+                    {(detectSummary.pearAi?.used || detectSummary.matchMode === "isrc_exact") && (
                       <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/35 font-bold text-cyan-200">
-                          <Sparkles className="h-2.5 w-2.5 text-cyan-300" />
-                          Verified by Pear AI
-                          {typeof detectSummary.pearAi.confidence === "number" && detectSummary.pearAi.confidence > 0
-                            ? ` · ${detectSummary.pearAi.confidence}%`
-                            : ""}
-                        </span>
-                        {detectSummary.pearAi.note && (
+                        {detectSummary.matchMode === "isrc_exact" && detectSummary.isrc && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 font-mono font-bold text-emerald-200">
+                            <CheckCircle2 className="h-2.5 w-2.5 text-emerald-300" />
+                            ISRC Exact: {detectSummary.isrc}
+                            {detectSummary.durationSec ? ` · ${formatDuration(detectSummary.durationSec)}` : ""}
+                          </span>
+                        )}
+                        {detectSummary.pearAi?.used && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/35 font-bold text-cyan-200">
+                            <Sparkles className="h-2.5 w-2.5 text-cyan-300" />
+                            Verified by Pear AI
+                            {typeof detectSummary.pearAi.confidence === "number" && detectSummary.pearAi.confidence > 0
+                              ? ` · ${detectSummary.pearAi.confidence}%`
+                              : ""}
+                          </span>
+                        )}
+                        {detectSummary.pearAi?.note && (
                           <span className="text-gray-300/90">{detectSummary.pearAi.note}</span>
                         )}
                       </div>
                     )}
                     {(detectSummary.platforms.length > 0 || detectSummary.isrc) && (
                       <div className="flex flex-wrap gap-1.5">
-                        {detectSummary.isrc && (
+                        {detectSummary.isrc && detectSummary.matchMode !== "isrc_exact" && (
                           <span className="inline-flex items-center px-2 py-0.5 rounded bg-purple-500/20 border border-purple-400/30 text-[10px] font-mono font-bold text-purple-200">
                             ISRC: {detectSummary.isrc}
                           </span>
